@@ -1,0 +1,2 @@
+Textures et modèles 3D de Poly Haven (https://polyhaven.com), licence CC0 (domaine public).
+laminate_floor_02, large_floor_tiles_02, grey_plaster, fabric_leather_02, cotton_jersey, potted_plant_04, wall_clock.
