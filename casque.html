@@ -12,6 +12,11 @@
       #credit { position: fixed; left: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(20,30,38,0.85); border: 1px solid #2c3842; border-radius: 10px; padding: 5px 10px 5px 5px; font-size: 12px; color: #c9d4dc; }
       #credit img { height: 30px; background: #fff; border-radius: 6px; padding: 2px 5px; }
       #credit a { color: #9fc7ff; }
+      #apropos { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.55); display: grid; place-items: center; }
+      #apropos[hidden] { display: none; }
+      #apropos > div { background: #141e26; color: #e8eef2; border: 1px solid #2c3842; border-radius: 14px; padding: 22px 26px; max-width: 440px; text-align: center; font-size: 15px; }
+      #apropos img { height: 64px; background: #fff; border-radius: 8px; padding: 4px 8px; }
+      #apropos a { color: #9fc7ff; }
       #eleve { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; gap: 8px; align-items: center; background: rgba(20,30,38,0.85); border: 1px solid #2c3842; border-radius: 12px; padding: 6px 8px 6px 12px; font-size: 15px; }
       #eleve strong { color: #9cd67a; }
       #eleve button, #nom-carte button { font: inherit; border: 0; border-radius: 9px; padding: 6px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; }
@@ -39,6 +44,14 @@
       </form>
     </div>
     <div id="ui"><button id="enter" disabled>Entrer en réalité virtuelle</button></div>
-    <div id="credit"><img src="./recit-fp.png" alt="RÉCIT FP" /><span>© 2026 RÉCIT FP · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></span></div>
+    <div id="credit"><img src="./recit-fp.png" alt="RÉCIT FP · À propos" title="À propos" onclick="document.getElementById('apropos').hidden=false" style="cursor:pointer" /><span>© 2026 RÉCIT FP · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></span></div>
+    <div id="apropos" hidden onclick="this.hidden=true"><div onclick="event.stopPropagation()">
+      <img src="./recit-fp.png" alt="RÉCIT FP" />
+      <h2>SimFP VR</h2>
+      <p>Programmé par <strong>Jean-François Meunier</strong>, conseiller pédagogique au numérique au RÉCIT national en FP.</p>
+      <p><a href="mailto:jean-francois.meunier@recit.gouv.qc.ca">jean-francois.meunier@recit.gouv.qc.ca</a></p>
+      <p style="font-size:12px;opacity:.8">© 2026 RÉCIT FP · Licence CC BY-NC 4.0</p>
+      <button onclick="document.getElementById('apropos').hidden=true">Fermer</button>
+    </div></div>
   </body>
 </html>
