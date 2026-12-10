@@ -35,16 +35,29 @@
       #classe-carte input, #nom-code { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
       #classe-carte button { font: inherit; border: 0; border-radius: 9px; padding: 8px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; }
       #classe-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; padding: 10px; }
+      #duo-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,12,16,0.75); }
+      #duo-boite.ouvert { display: flex; }
+      #duo-carte { background: #1a2229; border: 1px solid #2c3842; border-radius: 16px; padding: 24px; width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+      #duo-carte h2 { margin: 0; font-size: 22px; }
+      #duo-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
+      #duo-nouveau, #duo-actif { display: flex; flex-direction: column; gap: 10px; }
+      #duo-nouveau[hidden], #duo-actif[hidden] { display: none; }
+      .duo-roles { display: grid; gap: 8px; }
+      #duo-carte input { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
+      #duo-carte button { font: inherit; border: 0; border-radius: 9px; padding: 10px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; text-align: left; }
+      #duo-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; text-align: center; }
+      .duo-roles button:hover { background: #4aa3ff; color: #0b1620; }
+      .duo-code-grand { font-size: 48px; font-weight: 700; letter-spacing: .18em; color: #4aa3ff; }
       .code-classe { display: flex; flex-direction: column; gap: 6px; color: #93a1ad; font-size: 14px; }
       .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #93a1ad; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-D2-7wpqH.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/rooms-Cdpnl3KA.js">
+    <script type="module" crossorigin src="./assets/casque-Ci5nbWtx.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rooms-s75NFZ35.js">
   </head>
   <body>
     <div id="status">Chargement…</div>
-    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button> <button id="classe" type="button" hidden>📡 Rejoindre la classe</button></div>
+    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button> <button id="classe" type="button" hidden>📡 Rejoindre la classe</button> <button id="duo" type="button" hidden title="Deux élèves dans la même mise en situation">👥 Duo</button></div>
     <div id="nom" role="dialog" aria-modal="true" aria-labelledby="nom-titre">
       <form id="nom-carte">
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
@@ -62,6 +75,21 @@
         <button class="ok" type="submit">Rejoindre</button>
         <button id="classe-quitter" type="button" hidden>Quitter la classe</button>
         <button id="classe-annuler" type="button">Annuler</button>
+      </form>
+    </div>
+    <div id="duo-boite" class="boite" role="dialog" aria-modal="true" aria-labelledby="duo-titre">
+      <form id="duo-carte" class="carte">
+        <h2 id="duo-titre">👥 Duo</h2>
+        <p>Deux élèves, chacun dans son casque (même à distance), dans la même mise en situation. L’un fait les choix (intervenant), l’autre joue la personne : patient, client…</p>
+        <div id="duo-actif" hidden><div id="duo-etat"></div><button id="duo-quitter" type="button">Quitter le duo</button></div>
+        <div id="duo-nouveau">
+          <strong>Créer un duo</strong>
+          <div class="duo-roles"><button type="button" data-role="intervenant">🧑‍⚕️ Je fais les choix (intervenant)</button><button type="button" data-role="personnage">🎭 Je joue la personne (patient, client…)</button></div>
+          <strong>Ou rejoindre le duo de ton partenaire</strong>
+          <input id="duo-code" inputmode="numeric" maxlength="5" placeholder="5 chiffres" autocomplete="off" />
+          <button class="ok" type="submit">Rejoindre</button>
+        </div>
+        <button id="duo-fermer" type="button">Fermer</button>
       </form>
     </div>
     <div id="ui"><button id="enter" disabled>Entrer en réalité virtuelle</button></div>
