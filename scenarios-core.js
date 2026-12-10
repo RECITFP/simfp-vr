@@ -30,7 +30,7 @@
     return { version: 1, titre: 'Mon scénario', programme: programme || '', description: '', depart: null, scenes: [] };
   }
   function nouvelleScene(nom) {
-    return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, audio: null, audioBoucle: false, fin: false, points: [] };
+    return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, audio: null, audioBoucle: false, videoBoucle: true, apresVideo: null, fin: false, points: [] };
   }
   function nouveauChoix(texte, correct) {
     return { texte: texte, correct: !!correct, cible: null, retro: '' };
@@ -76,6 +76,28 @@
     });
     return r.filter(function (x) { return x[0][x[1]]; });
   }
+  /* Temps en secondes (nombre ≥ 0) ou null. Accepte aussi « 1:23 ». */
+  function temps(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'string' && v.indexOf(':') >= 0) {
+      var parts = v.split(':').map(Number);
+      if (parts.some(isNaN)) return null;
+      v = parts.reduce(function (t, x) { return t * 60 + x; }, 0);
+    }
+    v = Number(v);
+    return isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
+  }
+  function texteTemps(t) {
+    if (t == null) return '';
+    var m = Math.floor(t / 60), sec = t - m * 60;
+    return m + ':' + (sec < 10 ? '0' : '') + (Math.round(sec * 10) / 10);
+  }
+  /* Un point minuté n’est visible qu’entre son début et sa fin (temps de la vidéo). */
+  function visibleA(p, t) {
+    if (p.debut == null && p.fin == null) return true;
+    if (t == null) return true;
+    return t >= (p.debut || 0) && (p.fin == null || t < p.fin);
+  }
   function normaliser(brut) {
     if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
     var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), description: String(brut.description || ''), depart: brut.depart || null, scenes: [] };
@@ -86,6 +108,8 @@
       n.media = refMedia(s.media);
       n.audio = refMedia(s.audio);
       n.audioBoucle = !!s.audioBoucle;
+      n.videoBoucle = s.videoBoucle !== false;
+      n.apresVideo = s.apresVideo || null;
       n.fin = !!s.fin;
       (Array.isArray(s.points) ? s.points : []).forEach(function (p) {
         if (!TYPES_POINT[p.type]) return;
@@ -93,6 +117,10 @@
         q.id = String(p.id || q.id);
         q.libelle = String(p.libelle != null ? p.libelle : q.libelle);
         if (p.audio) q.audio = refMedia(p.audio);
+        var d = temps(p.debut), f = temps(p.fin);
+        if (d != null) q.debut = d;
+        if (f != null) q.fin = f;
+        if (p.pause && d != null) q.pause = true;
         if (p.type === 'navigation') { q.cible = p.cible || null; q.verrou = !!p.verrou; }
         if (p.type === 'objet') { q.requis = p.requis !== false; q.texte = String(p.texte || ''); }
         if (p.type === 'info') q.texte = String(p.texte || '');
@@ -116,6 +144,7 @@
     if (sc.depart && trouverScene(sc, sc.depart)) { vus[sc.depart] = true; file.push(sc.depart); }
     while (file.length) {
       var s = trouverScene(sc, file.shift());
+      if (s.apresVideo && !vus[s.apresVideo] && trouverScene(sc, s.apresVideo)) { vus[s.apresVideo] = true; file.push(s.apresVideo); }
       s.points.forEach(function (p) {
         var cibles = [];
         if (p.type === 'navigation' && p.cible) cibles.push(p.cible);
@@ -138,8 +167,12 @@
       if (!s.media) add('erreur', 'La scène ' + nom + ' n’a pas de média.', s.id);
       if (s.fin) uneFin = true;
       if (!atteintes[s.id]) add('avert', 'La scène ' + nom + ' ne peut pas être atteinte depuis le départ.', s.id);
+      var video = TYPES_MEDIA[s.mediaType] && TYPES_MEDIA[s.mediaType].video;
+      if (s.apresVideo && !trouverScene(sc, s.apresVideo)) add('erreur', 'La scène ' + nom + ' doit mener, à la fin de la vidéo, à une scène qui n’existe plus.', s.id);
       s.points.forEach(function (p) {
         var nomP = '« ' + (p.libelle || p.type) + ' » (' + nom + ')';
+        if (p.debut != null && p.fin != null && p.fin <= p.debut) add('erreur', 'Le point ' + nomP + ' disparaît avant d’apparaître.', s.id);
+        if (!video && (p.debut != null || p.fin != null)) add('avert', 'Le point ' + nomP + ' a un moment d’apparition, mais la scène n’est pas une vidéo : il sera toujours visible.', s.id);
         if (p.type === 'navigation' && !(p.cible && trouverScene(sc, p.cible))) add('erreur', 'Le passage ' + nomP + ' ne mène à aucune scène.', s.id);
         if (p.type === 'question') {
           if (!p.texte.trim()) add('erreur', 'La question ' + nomP + ' n’a pas d’énoncé.', s.id);
@@ -381,6 +414,7 @@
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
+    temps: temps, texteTemps: texteTemps, visibleA: visibleA,
     refMedia: refMedia, porteursMedias: porteursMedias,
     trouverScene: trouverScene, trouverPoint: trouverPoint, supprimerScene: supprimerScene, normaliser: normaliser,
     valider: valider, accessibles: accessibles,

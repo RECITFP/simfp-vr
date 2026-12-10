@@ -67,6 +67,15 @@
       .brand span { color: var(--muted); }
       .logo-recit-haut { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px 6px; margin-right: 4px; }
       .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      #temps { position: absolute; left: 12px; right: 12px; bottom: 58px; z-index: 5; display: flex; gap: 10px; align-items: center; background: rgba(20,30,38,.88); color: #e6edf3; border-radius: 12px; padding: 6px 10px; }
+      #temps[hidden] { display: none; }
+      #temps .lecture { background: #2c3842; color: #e6edf3; border-color: #3a4855; padding: 4px 10px; }
+      #temps .piste { position: relative; flex: 1; height: 26px; }
+      #temps .piste input[type=range] { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; }
+      #temps .plage { position: absolute; top: 0; height: 6px; border-radius: 3px; opacity: .85; cursor: pointer; z-index: 2; }
+      #temps .plage.active { top: -2px; height: 10px; outline: 2px solid #fff; }
+      #temps .chrono { font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+      #hud .attente { color: #ffd479; }
       .son { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
       .son .nom-son { margin: 2px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .bouton-enregistrer { min-width: 13em; white-space: nowrap; }
@@ -227,6 +236,7 @@
                 <div id="astuce"></div>
                 <div id="hud" aria-live="polite"></div>
                 <div id="vide" hidden></div>
+                <div id="temps" hidden></div>
                 <a-scene embedded cursor="rayOrigin: mouse" raycaster="objects: .clickable; far: 500" vr-mode-ui="enabled: true" loading-screen="enabled: false" background="color: #1b2630">
                   <a-camera id="camera" position="0 1.6 0" wasd-controls-enabled="false" look-controls="touchEnabled: true; magicWindowTrackingEnabled: true">
                     <a-entity id="gaze" cursor="fuse: true; fuseTimeout: 1500" raycaster="objects: .clickable; far: 500" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.02" material="color: white; shader: flat; opacity: .85" visible="false"></a-entity>

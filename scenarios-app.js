@@ -190,6 +190,7 @@
       donnerImage(support, m.url);
     } else if (T.sphere && T.video) {
       video.muted = etat.mode === 'edit';
+      video.loop = scene.videoBoucle !== false;
       video.src = m.url;
       video.play().catch(function () {});
       support = h('a-videosphere', { src: '#video-cache' });
@@ -198,6 +199,7 @@
       var plan = h('a-plane', { position: '0 ' + CAM_Y + ' -3', width: '4', height: '2.25', material: 'shader: flat; side: double' });
       if (T.video) {
         video.muted = etat.mode === 'edit';
+        video.loop = scene.videoBoucle !== false;
         video.src = m.url;
         video.play().catch(function () {});
         plan.setAttribute('material', 'shader: flat; side: double; src: #video-cache');
@@ -248,18 +250,86 @@
     }
     if (!s) return;
     var conteneur = h('a-entity', { id: 'points' });
-    var liste = etat.mode === 'play' ? C.pointsAffiches(etat.sc, etat.session) : s.points;
-    liste.forEach(function (p) { conteneur.appendChild(creerPoint(p, s)); });
+    var t = tempsVideo(s);
+    var liste = etat.mode === 'play' ? C.pointsAffiches(etat.sc, etat.session).filter(function (p) { return C.visibleA(p, t); }) : s.points;
+    etat.sigVisibles = signatureVisibles(s, t);
+    liste.forEach(function (p) { conteneur.appendChild(creerPoint(p, s, !C.visibleA(p, t))); });
     monde.appendChild(conteneur);
   }
-  function creerPoint(p, scene) {
+  /* ---------- Vidéo : points minutés ---------- */
+  function estVideo(s) { return !!(s && C.TYPES_MEDIA[s.mediaType].video && s.media && medias[s.media.id]); }
+  function tempsVideo(s) { return estVideo(s) && video.src ? video.currentTime : null; }
+  function signatureVisibles(s, t) {
+    var l = etat.mode === 'play' && etat.session ? C.pointsAffiches(etat.sc, etat.session) : s.points;
+    return l.filter(function (p) { return C.visibleA(p, t); }).map(function (p) { return p.id; }).join(',');
+  }
+  function dialogueOuvert() { return !$('#dialogue').hidden || panneau3d.children.length > 0; }
+  function ticVideo() {
+    var s = sceneActive();
+    majTemps(s);
+    if (!estVideo(s) || !video.src) return;
+    var t = video.currentTime;
+    if (signatureVisibles(s, t) !== etat.sigVisibles) afficherScene();
+    if (etat.mode !== 'play' || !etat.session || etat.session.termine) return;
+    var se = etat.session;
+    se.pauses = se.pauses || {}; se.cliques = se.cliques || {};
+    var affiches = C.pointsAffiches(etat.sc, se);
+    if (!etat.attente) {
+      affiches.forEach(function (p) {
+        if (etat.attente || !p.pause || se.pauses[p.id] || !C.visibleA(p, t)) return;
+        se.pauses[p.id] = true;
+        etat.attente = p.id;
+        video.pause();
+        majHUD();
+      });
+    } else {
+      var p = C.trouverPoint(s, etat.attente);
+      var traite = !p || (se.cliques[p.id] && affiches.indexOf(p) < 0) || (p && se.cliques[p.id] && p.type !== 'question' && p.type !== 'objet');
+      if (traite && !dialogueOuvert()) { etat.attente = null; video.play().catch(function () {}); majHUD(); }
+    }
+  }
+  function finVideo() {
+    var s = sceneActive();
+    if (etat.mode !== 'play' || !etat.session || etat.session.termine || !s || !s.apresVideo || video.loop) return;
+    if (dialogueOuvert()) { setTimeout(finVideo, 500); return; }
+    C.aller(etat.sc, etat.session, s.apresVideo);
+    apresDeplacement();
+  }
+  /* Barre de temps (édition) : lecture, position, repères des points minutés. */
+  function majTemps(s) {
+    var z = $('#temps');
+    var montrer = etat.mode === 'edit' && estVideo(s) && video.duration > 0;
+    z.hidden = !montrer;
+    if (!montrer) return;
+    var d = video.duration, t = video.currentTime;
+    var cle = s.id + '|' + d + '|' + s.points.map(function (p) { return p.id + ':' + p.debut + ':' + p.fin; }).join(',') + '|' + etat.pointId;
+    if (z.dataset.cle !== cle) {
+      z.dataset.cle = cle;
+      vider(z);
+      var piste = h('div', { 'class': 'piste' });
+      s.points.forEach(function (p) {
+        if (p.debut == null && p.fin == null) return;
+        var a = Math.min(1, (p.debut || 0) / d), b = Math.min(1, (p.fin == null ? d : p.fin) / d);
+        piste.appendChild(h('span', { 'class': 'plage' + (p.id === etat.pointId ? ' active' : ''), title: (p.libelle || p.type) + ' : ' + C.texteTemps(p.debut || 0) + ' → ' + (p.fin == null ? 'fin' : C.texteTemps(p.fin)), style: 'left:' + (a * 100) + '%; width:' + Math.max(0.6, (b - a) * 100) + '%; background:' + COULEURS[p.type], onclick: function () { etat.pointId = p.id; video.currentTime = p.debut || 0; rafraichir(); } }));
+      });
+      var curseur = h('input', { type: 'range', min: '0', max: String(d), step: '0.1', value: String(t), 'aria-label': 'Position dans la vidéo', oninput: function (e) { video.currentTime = Number(e.target.value); } });
+      piste.appendChild(curseur);
+      z.appendChild(h('button', { type: 'button', 'class': 'lecture', text: '⏯', title: 'Lecture / pause', onclick: function () { if (video.paused) video.play().catch(function () {}); else video.pause(); } }));
+      z.appendChild(piste);
+      z.appendChild(h('span', { 'class': 'chrono' }));
+    }
+    var r = z.querySelector('input[type=range]');
+    if (r && document.activeElement !== r) r.value = String(t);
+    z.querySelector('.chrono').textContent = C.texteTemps(t).replace(/\.\d$/, '') + ' / ' + C.texteTemps(d).replace(/\.\d$/, '');
+  }
+  function creerPoint(p, scene, horsTemps) {
     var jeu = etat.mode === 'play';
     var geo = { navigation: 'primitive: ring; radiusInner: 0.17; radiusOuter: 0.27', objet: 'primitive: octahedron; radius: 0.13', info: 'primitive: sphere; radius: 0.2', question: 'primitive: sphere; radius: 0.22' }[p.type];
     var verrou = jeu && C.estVerrouille(etat.sc, etat.session, p);
     var couleur = verrou ? '#6b7680' : COULEURS[p.type];
     var e = h('a-entity', { 'class': 'clickable pt', position: positionPoint(p, scene), 'face-camera': '' });
     e.setAttribute('geometry', geo);
-    e.setAttribute('material', 'color: ' + couleur + '; shader: flat; side: double; opacity: ' + (p.type === 'objet' && jeu ? '0.8' : '0.95'));
+    e.setAttribute('material', 'color: ' + couleur + '; shader: flat; side: double; opacity: ' + (horsTemps ? '0.25' : (p.type === 'objet' && jeu ? '0.8' : '0.95')));
     e.setAttribute('animation', 'property: scale; dir: alternate; dur: 900; loop: true; to: 1.18 1.18 1.18; easing: easeInOutSine');
     if (p.type === 'question') e.appendChild(h('a-text', { value: '?', align: 'center', color: '#1a0f26', width: '1.2', position: '0 0 0.02' }));
     if (p.type === 'info') e.appendChild(h('a-text', { value: 'i', align: 'center', color: '#2a1608', width: '1.2', position: '0 0 0.02' }));
@@ -362,6 +432,7 @@
     rafraichir();
   }
   function apresDeplacement() {
+    etat.attente = null;
     var change = etat.sceneId !== etat.session.sceneId || etat.session.visitees.length <= 1;
     etat.sceneId = etat.session.sceneId;
     etat.cleSupport = null;
@@ -374,6 +445,7 @@
     var s = sceneActive(), p = s && C.trouverPoint(s, id);
     if (!p || !etat.session || etat.session.termine) return;
     if (!C.estVerrouille(etat.sc, etat.session, p)) sonDePoint(p);
+    (etat.session.cliques = etat.session.cliques || {})[p.id] = true;
     if (p.type === 'navigation') {
       var r = C.naviguer(etat.sc, etat.session, p.id);
       if (!r.ok) message(r.message); else apresDeplacement();
@@ -424,6 +496,7 @@
     if (s.audio && medias[s.audio.id]) {
       hud.appendChild(h('button', { type: 'button', text: sonScene.paused ? '🔊 Écouter' : '🔊 Réécouter', title: s.audioBoucle ? 'Son d’ambiance' : 'Narration de la scène', onclick: function () { jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); }); } }));
     }
+    if (etat.attente) hud.appendChild(h('span', { 'class': 'attente', text: '⏸ Cliquez sur le point pour continuer' }));
     if (C.TYPES_MEDIA[s.mediaType].video) {
       hud.appendChild(h('button', { type: 'button', text: '⏯ Vidéo', onclick: function () {
         video.muted = false;
@@ -762,6 +835,15 @@
     d.appendChild(sel);
     d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.id === etat.sc.depart, onchange: function () { etat.sc.depart = s.id; sauver(); rafraichir(); } }), 'Scène de départ']));
     d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.fin, onchange: function (e) { s.fin = e.target.checked; sauver(); rafraichir(); } }), 'Scène de fin (affiche le résultat)']));
+    if (C.TYPES_MEDIA[s.mediaType].video) {
+      d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.videoBoucle !== false, onchange: function (e) { s.videoBoucle = e.target.checked; if (s.videoBoucle) s.apresVideo = null; etat.cleSupport = null; sauver(); rafraichir(); } }), 'Vidéo en boucle']));
+      if (s.videoBoucle === false) {
+        d.appendChild(h('label', { text: 'À la fin de la vidéo, aller à…' }));
+        var apres = optionsScenes(s.apresVideo, 'Rester sur la dernière image');
+        apres.addEventListener('change', function (e) { s.apresVideo = e.target.value || null; sauver(); rafraichir(); });
+        d.appendChild(apres);
+      }
+    }
     d.appendChild(widgetSon(s, 'audio', 'Son à l’arrivée dans la scène'));
     if (s.audio) d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.audioBoucle, onchange: function (e) { s.audioBoucle = e.target.checked; sauver(); } }), 'Jouer en boucle (son d’ambiance)']));
     d.appendChild(h('h2', { text: 'Points de la scène', style: 'margin-top:16px' }));
@@ -782,6 +864,27 @@
         rafraichir();
       } })
     ]));
+  }
+  function blocMinutage(p) {
+    var boite = h('div', { 'class': 'son' });
+    boite.appendChild(h('label', { text: 'Moment dans la vidéo' }));
+    function champ(cle, libelle) {
+      var entree = h('input', { type: 'text', value: C.texteTemps(p[cle]), placeholder: cle === 'debut' ? 'début' : 'fin', inputmode: 'decimal', 'aria-label': libelle, style: 'width:6em', onchange: function (e) {
+        var v = C.temps(e.target.value);
+        if (v == null) delete p[cle]; else p[cle] = v;
+        if (p.debut == null) delete p.pause;
+        sauver(); rafraichir();
+      } });
+      return h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap; margin:4px 0' }, [
+        h('span', { 'class': 'small', style: 'width:6.5em', text: libelle }), entree,
+        h('button', { type: 'button', text: '⏱ Maintenant', title: 'Prendre le moment actuel de la vidéo', onclick: function () { p[cle] = Math.round(video.currentTime * 10) / 10; sauver(); rafraichir(); } })
+      ]);
+    }
+    boite.appendChild(champ('debut', 'Apparaît à'));
+    boite.appendChild(champ('fin', 'Disparaît à'));
+    boite.appendChild(h('p', { 'class': 'muted small', style: 'margin:4px 0', text: 'Format 1:23 ou en secondes. Vide : visible pendant toute la vidéo.' }));
+    if (p.debut != null) boite.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: !!p.pause, onchange: function (e) { if (e.target.checked) p.pause = true; else delete p.pause; sauver(); } }), 'Mettre la vidéo en pause jusqu’à ce que l’élève clique']));
+    return boite;
   }
   function carteProprietesPoint(s, p) {
     var carte = h('div', {});
@@ -822,6 +925,7 @@
       });
       carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
     }
+    if (C.TYPES_MEDIA[s.mediaType].video) carte.appendChild(blocMinutage(p));
     carte.appendChild(widgetSon(p, 'audio', 'Son quand l’élève clique sur ce point'));
     carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:14px' }, [
       h('button', { type: 'button', 'class': etat.outil === 'deplacer' ? 'actif' : '', text: 'Déplacer dans l’image', onclick: function () { etat.outil = etat.outil === 'deplacer' ? null : 'deplacer'; rendreOutils(); rendreProprietes(); } }),
@@ -1224,6 +1328,8 @@
   /* ---------- Démarrage ---------- */
   function demarrer() {
     monde = $('#monde'); panneau3d = $('#panneau3d'); video = $('#video-cache');
+    setInterval(ticVideo, 200);
+    video.addEventListener('ended', finVideo);
     if (LECTURE) document.body.dataset.lecture = '1';
     var scene = $('a-scene');
     scene.addEventListener('enter-vr', function () { $('#gaze').setAttribute('visible', 'true'); });
