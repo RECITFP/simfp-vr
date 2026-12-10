@@ -375,6 +375,63 @@
     r.reussi = r.pourcent >= r.seuil && !critiques.length && !r.tempsEcoule;
     return r;
   }
+  /* ---------- Résultats des élèves ---------- */
+  /* Une tentative terminée, autonome (lisible sans le scénario) : pour l'appareil et le fichier remis à l'enseignant. */
+  function resultatEleve(sc, session, eleve, date) {
+    var n = noteScorm(sc, session);
+    date = date || new Date();
+    return {
+      simfpResultat360: 1,
+      id: date.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+      eleve: String(eleve || '').trim() || '—', date: date.toISOString(),
+      scenario: sc.titre, programme: sc.programme || '',
+      pourcent: n.pourcent, gagne: n.gagne, maximum: n.maximum, seuil: n.seuil, reussi: n.reussi,
+      tempsEcoule: n.tempsEcoule, critiques: n.critiques.length, duree: n.duree,
+      objetsTrouves: n.objetsTrouves, objetsTotal: n.objetsTotal, parcours: n.parcours,
+      reponses: session.reponses.map(function (x) {
+        var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
+        return { questionId: x.pointId, question: p ? (p.texte || p.libelle || 'Question') : 'Question', scene: scene ? scene.nom : '',
+          choix: c ? c.texte : '?', points: pointsChoix(c), correct: !!x.correct, critique: !!(c && c.critique) };
+      })
+    };
+  }
+  /* Accepte un fichier de résultats (un résultat, une liste ou { resultats: [...] }) et garde les entrées valides. */
+  function lireFichierResultats(texte) {
+    var x = JSON.parse(texte);
+    var l = Array.isArray(x) ? x : (x && Array.isArray(x.resultats) ? x.resultats : [x]);
+    return l.filter(function (r) { return r && r.simfpResultat360 && r.id && r.scenario && Array.isArray(r.reponses); });
+  }
+  /* Synthèse d'une liste de tentatives : moyennes, et chaque question (première réponse de chaque tentative). */
+  function statsResultats(liste) {
+    var st = { tentatives: liste.length, eleves: 0, moyenne: 0, reussite: 0, critiques: 0, dureeMoyenne: 0, questions: [] };
+    if (!liste.length) return st;
+    var noms = {}, qs = {}, ordre = [];
+    liste.forEach(function (r) {
+      noms[String(r.eleve).toLowerCase()] = true;
+      st.moyenne += r.pourcent; if (r.reussi) st.reussite++; if (r.critiques) st.critiques++; st.dureeMoyenne += r.duree || 0;
+      var vus = {};
+      r.reponses.forEach(function (x) {
+        if (vus[x.questionId]) return;
+        vus[x.questionId] = true;
+        var q = qs[x.questionId];
+        if (!q) { q = qs[x.questionId] = { id: x.questionId, question: x.question, scene: x.scene, n: 0, premierCoup: 0, choix: {} }; ordre.push(x.questionId); }
+        q.n++; if (x.correct) q.premierCoup++;
+        var k = x.choix; q.choix[k] = q.choix[k] || { texte: k, n: 0, correct: x.correct, critique: x.critique }; q.choix[k].n++;
+      });
+    });
+    st.eleves = Object.keys(noms).length;
+    st.moyenne = Math.round(st.moyenne / liste.length);
+    st.reussite = Math.round(100 * st.reussite / liste.length);
+    st.dureeMoyenne = Math.round(st.dureeMoyenne / liste.length);
+    st.questions = ordre.map(function (id) {
+      var q = qs[id];
+      q.taux = Math.round(100 * q.premierCoup / q.n);
+      q.choix = Object.keys(q.choix).map(function (k) { return q.choix[k]; }).sort(function (a, b) { return b.n - a.n; });
+      q.erreurFrequente = q.choix.filter(function (c) { return !c.correct; })[0] || null;
+      return q;
+    }).sort(function (a, b) { return a.taux - b.taux; });
+    return st;
+  }
   function dureeScorm(ms) {
     var t = Math.max(0, Math.round(ms / 1000));
     function p(n, l) { n = String(n); while (n.length < (l || 2)) n = '0' + n; return n; }
@@ -447,6 +504,7 @@
     creerSession: creerSession, sceneCourante: sceneCourante, objetsManquants: objetsManquants, estVerrouille: estVerrouille,
     pointsAffiches: pointsAffiches, aller: aller, ramasser: ramasser, naviguer: naviguer, repondre: repondre, resultat: resultat,
     angleVersPosition: angleVersPosition, positionVersAngle: positionVersAngle,
+    resultatEleve: resultatEleve, lireFichierResultats: lireFichierResultats, statsResultats: statsResultats,
     pointsChoix: pointsChoix, pointsObjet: pointsObjet, seuilDe: seuilDe,
     SITE_PUBLIC: SITE_PUBLIC, SEUIL_REUSSITE: SEUIL_REUSSITE, noteScorm: noteScorm, dureeScorm: dureeScorm, valeursScorm: valeursScorm,
     manifesteScorm: manifesteScorm, pageScorm: pageScorm, paquetScorm: paquetScorm, nomPaquetScorm: nomPaquetScorm,

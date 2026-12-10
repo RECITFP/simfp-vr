@@ -41,7 +41,7 @@
       button.danger, .danger { color: var(--error); }
       button.actif { border-color: var(--accent); background: var(--soft); font-weight: 600; }
       a.bouton-lien { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel); color: var(--ink); text-decoration: none; white-space: nowrap; }
-      a.bouton-lien:hover { background: var(--accent); color: var(--accent-ink); }
+      a.bouton-lien:hover, a.bouton-lien.primaire { background: var(--accent); color: var(--accent-ink); }
       input, select, textarea { font: inherit; width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
       input:not([type="checkbox"]):not([type="radio"]), select { height: 38px; line-height: 1.2; }
       select {
@@ -78,8 +78,23 @@
       #hud .attente { color: #ffd479; }
       #hud .chrono-jeu { font-variant-numeric: tabular-nums; font-weight: 600; }
       #hud .chrono-jeu.presque { color: #ff8a80; }
+      #onglet-resultats { padding: 4px 0 24px; }
+      button.petit { padding: 3px 9px; font-size: .88em; }
+      .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+      .tuile { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
+      .tuile strong { font-size: 1.6em; }
+      .tuile span { color: var(--muted); font-size: .9em; }
+      table.tableau { border-collapse: collapse; width: 100%; font-size: .93em; margin: 6px 0 14px; }
+      table.tableau th, table.tableau td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
+      table.tableau th { color: var(--muted); font-weight: 600; }
+      .barre { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 140px; margin: 4px 0 2px; }
+      .barre span { display: block; height: 100%; }
       .son { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
       .son .nom-son { margin: 2px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .logo-bouton { padding: 0; border: none; background: none; cursor: pointer; line-height: 0; }
+      #fenetre > div.a-propos { width: min(460px, calc(100vw - 32px)); text-align: center; }
+      .a-propos-logo { height: 70px; background: #fff; border-radius: 8px; padding: 4px 8px; }
+      .a-propos a { color: var(--accent); }
       .bouton-enregistrer { min-width: 13em; white-space: nowrap; }
       .app-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: 6px; }
       .app-switch > * { padding: 7px 12px; color: var(--ink); text-decoration: none; white-space: nowrap; }
@@ -187,7 +202,7 @@
     <div class="app">
       <header class="topbar">
         <div class="brand">
-          <img class="logo-recit-haut" src="./recit-fp.png" alt="RÉCIT FP" />
+          <button id="b-apropos" class="logo-bouton" type="button" title="À propos de SimFP VR"><img class="logo-recit-haut" src="./recit-fp.png" alt="RÉCIT FP · À propos" /></button>
           <strong>SimFP VR</strong>
           <nav class="app-switch edition" aria-label="Choisir l’outil">
             <a href="./" title="Simulation en réalité virtuelle dans une pièce 3D">🧊 Simulation 3D</a>
@@ -216,6 +231,7 @@
         </div>
         <input id="f-ouvrir" type="file" accept=".zip" hidden />
         <input id="f-media" type="file" accept="image/*,video/*" hidden />
+        <input id="f-resultats" type="file" accept=".json,application/json" multiple hidden />
         <input id="f-audio" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" hidden />
       </header>
       <div class="layout">
@@ -225,6 +241,7 @@
           <nav class="tabs" id="onglets" role="tablist"></nav>
           <section class="onglet form" id="onglet-scenario" hidden></section>
           <section class="onglet form" id="onglet-verification" hidden></section>
+          <section class="onglet" id="onglet-resultats" hidden></section>
           <section class="onglet" id="onglet-scenes">
             <div id="barre-apercu" hidden>
               <strong>Prévisualisation</strong><span class="muted">ce que verra l’élève</span>
@@ -261,7 +278,7 @@
     <div id="toast" role="status" hidden></div>
     <div id="problemes" role="dialog" aria-modal="true" hidden></div>
     <div id="fenetre" role="dialog" aria-modal="true" hidden></div>
-    <script src="./scenarios-core.js?v=e30bb39355"></script>
-    <script src="./scenarios-app.js?v=05aedfae40"></script>
+    <script src="./scenarios-core.js?v=be653d2e49"></script>
+    <script src="./scenarios-app.js?v=5b85e200b5"></script>
   </body>
 </html>

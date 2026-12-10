@@ -500,7 +500,13 @@
     if (r.questionsTotal) lignes.push('Questions réussies : ' + r.questionsReussies + ' / ' + r.questionsTotal + ' (' + r.tentatives + ' réponse' + (r.tentatives > 1 ? 's' : '') + ' au total)');
     if (r.objetsTotal) lignes.push('Objets trouvés : ' + r.objetsTrouves + ' / ' + r.objetsTotal);
     lignes.push('Parcours : ' + r.parcours.join(' → '));
+    var resEleve = null;
+    if (LECTURE) {
+      if (!etat.session.resultat) { etat.session.resultat = C.resultatEleve(etat.sc, etat.session, scorm.nom() || nomEleve()); ajouterResultats([etat.session.resultat]); }
+      resEleve = etat.session.resultat;
+    }
     dialogue('Scénario terminé', lignes.join('\n'), [
+      resEleve ? { texte: '📤 Envoyer mon résultat à l’enseignant', action: function () { envoyerResultat(resEleve); } } : null,
       { texte: 'Recommencer', action: function () { etat.session = C.creerSession(etat.sc); apresDeplacement(); } },
       LECTURE ? null : { texte: 'Retour à l’édition', action: function () { changerOnglet('scenes'); } }
     ].filter(Boolean));
@@ -585,7 +591,7 @@
   }
 
   /* ---------- Interface (modèle de l'éditeur SimFP VR : liste à gauche, onglets à droite) ---------- */
-  var ONGLETS = [['scenario', 'Scénario'], ['scenes', 'Scènes et points'], ['verification', 'Vérification'], ['apercu', '▶ Prévisualisation']];
+  var ONGLETS = [['scenario', 'Scénario'], ['scenes', 'Scènes et points'], ['verification', 'Vérification'], ['apercu', '▶ Prévisualisation'], ['resultats', '📊 Résultats']];
   function rafraichir() {
     if (LECTURE) { majHUD(); afficherScene(); return; }
     rendreScenarios();
@@ -594,6 +600,8 @@
     var o = etat.onglet;
     $('#onglet-scenario').hidden = o !== 'scenario';
     $('#onglet-verification').hidden = o !== 'verification';
+    $('#onglet-resultats').hidden = o !== 'resultats';
+    if (o === 'resultats') rendreResultats();
     $('#onglet-scenes').hidden = o !== 'scenes' && o !== 'apercu';
     $('#barre-apercu').hidden = o !== 'apercu';
     if (o === 'scenario') rendreOngletScenario();
@@ -735,6 +743,101 @@
         h('button', { type: 'button', 'class': 'danger', text: 'Supprimer ce scénario', onclick: function () { supprimer(e); fermerFenetre(); } })
       ])
     ]));
+  }
+  var resultatsTous = false;
+  function rendreResultats() {
+    var o = $('#onglet-resultats');
+    vider(o);
+    var tous = lireResultats();
+    var liste = resultatsTous ? tous : tous.filter(function (r) { return r.scenario === etat.sc.titre; });
+    var st = C.statsResultats(liste);
+    o.appendChild(h('div', { 'class': 'ligne', style: 'justify-content:space-between' }, [
+      h('div', { 'class': 'ligne' }, [
+        h('label', { 'class': 'case', style: 'margin:0' }, [h('input', { type: 'radio', name: 'portee', checked: !resultatsTous, onchange: function () { resultatsTous = false; rendreResultats(); } }), 'Ce scénario']),
+        h('label', { 'class': 'case', style: 'margin:0' }, [h('input', { type: 'radio', name: 'portee', checked: resultatsTous, onchange: function () { resultatsTous = true; rendreResultats(); } }), 'Tous les scénarios (' + tous.length + ')'])
+      ]),
+      h('div', { 'class': 'ligne' }, [
+        h('button', { type: 'button', 'class': 'primary', text: '📥 Importer des résultats', title: 'Les fichiers .json que les élèves vous ont remis (vous pouvez en choisir plusieurs à la fois)', onclick: function () { $('#f-resultats').click(); } }),
+        h('button', { type: 'button', text: '📊 Exporter pour Excel', disabled: !liste.length, onclick: function () { exporterCsv(liste); } }),
+        h('button', { type: 'button', 'class': 'danger', text: 'Effacer', disabled: !liste.length, onclick: function () {
+          if (!confirm('Effacer ' + liste.length + ' résultat(s) de ce navigateur ? Exportez-les d’abord pour les garder.')) return;
+          var ids = {}; liste.forEach(function (r) { ids[r.id] = true; });
+          ecrireResultats(tous.filter(function (r) { return !ids[r.id]; })); rendreResultats();
+        } })
+      ])
+    ]));
+    if (!liste.length) {
+      o.appendChild(h('div', { 'class': 'card' }, [
+        h('h2', { text: 'Aucun résultat pour l’instant' }),
+        h('p', { text: 'Comment rassembler les résultats de vos élèves :' }),
+        h('ol', {}, [
+          h('li', { text: 'Donnez le « Lien élèves » (bibliothèque) ou utilisez « Ouvrir sur une page Web ». L’élève écrit son nom au départ.' }),
+          h('li', { text: 'À la fin, l’élève clique sur « 📤 Envoyer mon résultat à l’enseignant » et vous remet le petit fichier (Moodle, Teams, courriel).' }),
+          h('li', { text: 'Ici, « 📥 Importer des résultats » : choisissez tous les fichiers d’un coup. Les doublons sont ignorés.' })
+        ]),
+        h('p', { 'class': 'muted small', text: 'Les tentatives faites sur cet ordinateur ou ce casque s’ajoutent toutes seules. Avec le paquet Moodle (SCORM), les notes vont aussi dans le carnet de notes de Moodle.' })
+      ]));
+      return;
+    }
+    function tuile(valeur, libelle) { return h('div', { 'class': 'tuile' }, [h('strong', { text: valeur }), h('span', { text: libelle })]); }
+    o.appendChild(h('div', { 'class': 'tuiles' }, [
+      tuile(String(st.tentatives), st.tentatives > 1 ? 'tentatives' : 'tentative'),
+      tuile(String(st.eleves), st.eleves > 1 ? 'élèves' : 'élève'),
+      tuile(st.moyenne + ' %', 'note moyenne'),
+      tuile(st.reussite + ' %', 'de réussite'),
+      tuile(String(st.critiques), 'avec erreur critique'),
+      tuile(duree(st.dureeMoyenne), 'durée moyenne')
+    ]));
+    if (!resultatsTous && st.questions.length) {
+      o.appendChild(h('h2', { text: 'Questions, de la plus difficile à la plus facile' }));
+      o.appendChild(h('p', { 'class': 'muted small', text: 'Réussite du premier coup, sur la première réponse de chaque tentative.' }));
+      o.appendChild(h('table', { 'class': 'tableau' }, [h('tr', {}, [h('th', { text: 'Question' }), h('th', { text: 'Réussie du premier coup' }), h('th', { text: 'Erreur la plus fréquente' })])].concat(st.questions.map(function (q) {
+        return h('tr', {}, [
+          h('td', {}, [h('div', { text: q.question }), h('div', { 'class': 'muted small', text: q.scene })]),
+          h('td', {}, [h('div', { 'class': 'barre' }, [h('span', { style: 'width:' + q.taux + '%; background:' + (q.taux >= 70 ? 'var(--ok)' : q.taux >= 40 ? 'var(--warn)' : 'var(--error)') })]), h('div', { 'class': 'small', text: q.taux + ' % (' + q.premierCoup + ' / ' + q.n + ')' })]),
+          h('td', { 'class': 'small', text: q.erreurFrequente ? (q.erreurFrequente.critique ? '⚠ ' : '') + q.erreurFrequente.texte + ' (' + q.erreurFrequente.n + ')' : '—' })
+        ]);
+      }))));
+    }
+    o.appendChild(h('h2', { text: 'Tentatives' }));
+    o.appendChild(h('table', { 'class': 'tableau' }, [h('tr', {}, [h('th', { text: 'Élève' }), h('th', { text: 'Date' })].concat(resultatsTous ? [h('th', { text: 'Scénario' })] : [], [h('th', { text: 'Note' }), h('th', { text: 'Résultat' }), h('th', { text: 'Durée' }), h('th', { text: '' })]))].concat(liste.map(function (r) {
+      return h('tr', {}, [h('td', { text: r.eleve }), h('td', { 'class': 'small', text: dateCourte(r.date) })].concat(resultatsTous ? [h('td', { 'class': 'small', text: r.scenario })] : [], [
+        h('td', { text: r.pourcent + ' %', title: r.gagne + ' / ' + r.maximum + ' points' }),
+        h('td', {}, [h('span', { 'class': 'badge ' + (r.reussi ? 'ok' : 'error'), text: r.reussi ? 'Réussi' : (r.critiques ? 'Erreur critique' : r.tempsEcoule ? 'Temps écoulé' : 'À revoir') })]),
+        h('td', { 'class': 'small', text: duree(r.duree) }),
+        h('td', {}, [h('button', { type: 'button', 'class': 'petit', text: 'Détail', onclick: function () { detailResultat(r); } })])
+      ]));
+    }))));
+  }
+  function duree(ms) { if (!ms) return '—'; var s = Math.round(ms / 1000); return Math.floor(s / 60) + ' min ' + ('0' + s % 60).slice(-2) + ' s'; }
+  function detailResultat(r) {
+    fenetre(r.eleve + ' · ' + r.scenario, [
+      h('p', {}, [h('span', { 'class': 'badge ' + (r.reussi ? 'ok' : 'error'), text: r.reussi ? 'Réussi' : 'À revoir' }), ' ' + r.pourcent + ' % · ' + r.gagne + ' / ' + r.maximum + ' points · seuil ' + r.seuil + ' % · ' + duree(r.duree) + ' · ' + dateCourte(r.date)]),
+      r.tempsEcoule ? h('p', { text: '⏱ Temps écoulé : le scénario s’est arrêté.' }) : null,
+      h('table', { 'class': 'tableau' }, [h('tr', {}, [h('th', { text: 'Question' }), h('th', { text: 'Réponse' }), h('th', { text: 'Points' })])].concat(r.reponses.map(function (x) {
+        return h('tr', {}, [h('td', {}, [h('div', { text: x.question }), h('div', { 'class': 'muted small', text: x.scene })]), h('td', { text: (x.critique ? '⚠ Erreur critique · ' : '') + x.choix + (x.correct ? ' ✔' : '') }), h('td', { text: (x.points > 0 ? '+' : '') + x.points })]);
+      }))),
+      h('p', { 'class': 'muted small', text: 'Objets trouvés : ' + r.objetsTrouves + ' / ' + r.objetsTotal + ' · Parcours : ' + (r.parcours || []).join(' → ') })
+    ].filter(Boolean), [h('span', { 'class': 'espace' }), h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
+  }
+  function exporterCsv(liste) {
+    function champ(v) { var t = String(v == null ? '' : v); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+    var tete = ['Date', 'Élève', 'Programme', 'Scénario', 'Note (%)', 'Points', 'Maximum', 'Seuil (%)', 'Résultat', 'Erreurs critiques', 'Temps écoulé', 'Durée (s)', 'Objets trouvés', 'Réponses (première de chaque question)'];
+    var lignes = liste.map(function (r) {
+      var vus = {}, premieres = r.reponses.filter(function (x) { if (vus[x.questionId]) return false; vus[x.questionId] = true; return true; });
+      return [dateCourte(r.date), r.eleve, r.programme, r.scenario, r.pourcent, r.gagne, r.maximum, r.seuil, r.reussi ? 'Réussi' : 'À revoir', r.critiques, r.tempsEcoule ? 'oui' : '', Math.round((r.duree || 0) / 1000), r.objetsTrouves + '/' + r.objetsTotal,
+        premieres.map(function (x) { return x.question + ' → ' + x.choix + ' (' + x.points + ')'; }).join(' | ')].map(champ).join(';');
+    });
+    telecharger('resultats-360-' + new Date().toISOString().slice(0, 10) + '.csv', new Blob(['\ufeff' + [tete.join(';')].concat(lignes).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  }
+  function importerResultats(fichiers) {
+    var n = 0, invalides = 0;
+    Promise.all(Array.prototype.map.call(fichiers, function (f) {
+      return f.text().then(function (t) { try { var l = C.lireFichierResultats(t); if (!l.length) invalides++; n += ajouterResultats(l); } catch (e) { invalides++; } });
+    })).then(function () {
+      message(n + ' résultat(s) ajouté(s)' + (invalides ? ' · ' + invalides + ' fichier(s) ignoré(s) : ce ne sont pas des résultats 360°' : '') + '.');
+      rafraichir();
+    });
   }
   function rendreVerification() {
     var o = $('#onglet-verification'), n = compterPbs();
@@ -1006,12 +1109,53 @@
     });
     return sc;
   }
+  /* ---------- Résultats des élèves (sans serveur) ---------- */
+  var CLE_RES = 'simfp.resultats360';
+  function lireResultats() { try { var x = JSON.parse(localStorage.getItem(CLE_RES) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+  function ecrireResultats(l) { try { localStorage.setItem(CLE_RES, JSON.stringify(l.slice(0, 2000))); } catch (e) { message('Le navigateur manque d’espace pour garder les résultats : exportez-les puis effacez-en.'); } }
+  function ajouterResultats(liste) {
+    var t = lireResultats(), ids = {}, n = 0;
+    t.forEach(function (r) { ids[r.id] = true; });
+    liste.forEach(function (r) { if (!ids[r.id]) { ids[r.id] = true; t.push(r); n++; } });
+    t.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    ecrireResultats(t);
+    return n;
+  }
+  function nomEleve() { try { return localStorage.getItem('simfp.eleve') || ''; } catch (e) { return ''; } }
+  function envoyerResultat(r) {
+    var nom = 'resultat-' + nomFichier(r.eleve) + '-' + nomFichier(r.scenario).slice(0, 40) + '.json';
+    telecharger(nom, new Blob([JSON.stringify(r)], { type: 'application/json' }));
+    dialogue('Fichier téléchargé', 'Le fichier « ' + nom + ' » est dans tes téléchargements.\n\nRemets-le à ton enseignant : dépôt Moodle ou Teams, ou courriel.', [{ texte: 'OK' }]);
+  }
+  /* Nom de l'élève au départ (pas dans Moodle, qui le donne déjà). */
+  function demanderNom(suite) {
+    if (scorm.nom()) { suite(); return; }
+    var d = $('#dialogue');
+    vider(d);
+    var champ = h('input', { type: 'text', value: nomEleve(), placeholder: 'Prénom et nom', autocomplete: 'name', style: 'font-size:18px; padding:10px; width:100%; margin:8px 0 14px' });
+    var partir = function () {
+      var n = champ.value.trim().slice(0, 60);
+      try { if (n) localStorage.setItem('simfp.eleve', n); } catch (e) { /* rien */ }
+      if (n) $('#titre-lecture').dataset.eleve = n;
+      d.hidden = true; vider(d); suite();
+    };
+    champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') partir(); });
+    d.appendChild(h('div', {}, [
+      h('h2', { text: 'Avant de commencer' }),
+      h('p', { text: 'Écris ton nom : il paraîtra sur ton résultat.' }),
+      champ,
+      h('div', { 'class': 'choix-dialogue' }, [h('button', { type: 'button', 'class': 'primary', text: 'Commencer', onclick: partir })])
+    ]));
+    d.hidden = false;
+    setTimeout(function () { champ.focus(); champ.select(); }, 50);
+  }
   function lancerLecture(sc) {
     etat.sc = sc;
     document.title = sc.titre + ' · SimFP VR';
     var eleve = $('#titre-lecture').dataset.eleve;
     $('#titre-lecture').textContent = sc.titre + (eleve ? ' · ' + eleve : '');
     var pbs = C.valider(sc).filter(function (x) { return x.niveau === 'erreur'; });
+    if (!pbs.length && !lancerLecture.nomDemande) { lancerLecture.nomDemande = true; demanderNom(function () { lancerLecture(sc); }); return; }
     if (pbs.length) { dialogue('Scénario incomplet', 'Ce scénario ne peut pas être joué :\n' + pbs.map(function (x) { return '• ' + x.message; }).join('\n'), [{ texte: 'Fermer' }]); return; }
     jouer();
   }
@@ -1269,6 +1413,24 @@
     f.appendChild(h('div', {}, [h('h2', { text: titre })].concat(contenu, [h('div', { 'class': 'ligne pied' }, pied)])));
     f.hidden = false;
   }
+  /* Même boîte « À propos » que l'outil 3D. */
+  function aPropos() {
+    var f = $('#fenetre');
+    vider(f);
+    var boite = h('div', { 'class': 'a-propos', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'À propos de SimFP VR', onclick: function (e) { e.stopPropagation(); } }, [
+      h('img', { src: './recit-fp.png', alt: 'RÉCIT FP', 'class': 'a-propos-logo' }),
+      h('h2', { text: 'SimFP VR' }),
+      h('p', { text: 'Simulations en réalité virtuelle pour la formation professionnelle.' }),
+      h('p', {}, ['Programmé par ', h('strong', { text: 'Jean-François Meunier' }), ', conseiller pédagogique au numérique au RÉCIT national en FP.']),
+      h('p', {}, [h('a', { href: 'mailto:jean-francois.meunier@recit.gouv.qc.ca', text: 'jean-francois.meunier@recit.gouv.qc.ca' })]),
+      h('p', { 'class': 'muted small' }, ['© 2026 RÉCIT FP · Logiciel et contenus sous licence ', h('a', { href: 'https://creativecommons.org/licenses/by-nc/4.0/deed.fr', target: '_blank', rel: 'noopener noreferrer', text: 'CC BY-NC 4.0' }), '. Photos 360° : Poly Haven (CC0). Moteur 3D : A-Frame (MIT).']),
+      h('button', { type: 'button', 'class': 'primary', text: 'Fermer', onclick: fermerFenetre })
+    ]);
+    f.appendChild(boite);
+    f.onclick = function (e) { if (e.target === f) fermerFenetre(); };
+    f.hidden = false;
+    boite.querySelector('button').focus();
+  }
   function afficherMes() {
     var lignes = mes.liste.slice().sort(function (a, b) { return b.modifie - a.modifie; }).map(function (e) {
       var courant = e.id === mes.courant;
@@ -1348,6 +1510,22 @@
       ]);
     });
   }
+  /* Le courriel s'ouvre là où l'enseignant le lit (Outlook Web, Gmail ou le logiciel du poste) : aucun lancement imposé. */
+  function choisirCourriel(sujet, corps, nom, octets) {
+    var a = COURRIEL_BIBLIO, e = encodeURIComponent;
+    var lien = function (texte, url, primaire) { return h('a', { 'class': 'bouton-lien' + (primaire ? ' primaire' : ''), href: url, target: '_blank', rel: 'noopener', text: texte }); };
+    fenetre('Proposer à la bibliothèque', [
+      h('p', { text: 'Le fichier « ' + nom + ' » (' + taille(octets) + ') est dans vos téléchargements. Envoyez-le par courriel à :' }),
+      h('div', { 'class': 'ligne' }, [h('strong', { text: a }), h('button', { type: 'button', 'class': 'petit', text: 'Copier l’adresse', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(a) : Promise.reject()).then(function () { message('Adresse copiée.'); }, function () { window.prompt('Adresse :', a); }); } })]),
+      octets > 20 * 1048576 ? h('p', { 'class': 'avert', text: '⚠ Le fichier est trop lourd pour un courriel : déposez-le dans OneDrive ou Google Drive et mettez le lien dans le message.' }) : null,
+      h('p', { 'class': 'muted small', text: 'Ouvrir un message déjà rempli (il reste à joindre le fichier) :' }),
+      h('div', { 'class': 'ligne' }, [
+        lien('Outlook (Office 365)', 'https://outlook.office.com/mail/deeplink/compose?to=' + e(a) + '&subject=' + e(sujet) + '&body=' + e(corps), true),
+        lien('Gmail', 'https://mail.google.com/mail/?view=cm&fs=1&to=' + e(a) + '&su=' + e(sujet) + '&body=' + e(corps)),
+        h('a', { 'class': 'bouton-lien', href: 'mailto:' + a + '?subject=' + e(sujet) + '&body=' + e(corps), text: 'Mon logiciel de courriel' })
+      ])
+    ].filter(Boolean), [h('span', { 'class': 'espace' }), h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
+  }
   function proposer() {
     var pbs = C.valider(etat.sc);
     if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, false); return; }
@@ -1356,9 +1534,7 @@
       var nom = nomFichier(sc.titre) + '.zip';
       var sujet = 'SimFP VR · Proposition pour la bibliothèque 360° : ' + sc.titre;
       var corps = 'Bonjour,\n\nJe propose le scénario 360° « ' + sc.titre + ' » pour la bibliothèque partagée de SimFP VR.\n\nLe fichier « ' + nom + ' » (' + taille(blob.size) + ') vient d’être téléchargé : il est joint à ce courriel.\n\nMerci !';
-      if (blob.size > 20 * 1048576) message('Le fichier fait ' + taille(blob.size) + ' : trop lourd pour un courriel. Partagez-le par OneDrive ou Google Drive et mettez le lien dans le courriel.');
-      else message('Fichier téléchargé et courriel préparé : joignez le fichier avant d’envoyer.');
-      window.location.href = 'mailto:' + COURRIEL_BIBLIO + '?subject=' + encodeURIComponent(sujet) + '&body=' + encodeURIComponent(corps);
+      choisirCourriel(sujet, corps, nom, blob.size);
     });
   }
 
@@ -1380,6 +1556,7 @@
     $('#b-nouveau').addEventListener('click', function () { nouveau(); etat.onglet = 'scenario'; rafraichir(); });
     $('#b-export').addEventListener('click', exporter);
     $('#b-proposer').addEventListener('click', proposer);
+    $('#b-apropos').addEventListener('click', aPropos);
     $('#b-tout').addEventListener('click', toutExporter);
     $('#b-scorm').addEventListener('click', exporterScorm);
     $('#b-web').addEventListener('click', ouvrirPageWeb);
@@ -1387,6 +1564,7 @@
     var recommencer = function () { if (etat.session) { fermerDialogue(); etat.session = C.creerSession(etat.sc); apresDeplacement(); } };
     $('#b-recommencer').addEventListener('click', recommencer);
     $('#b-recommencer-apercu').addEventListener('click', recommencer);
+    $('#f-resultats').addEventListener('change', function (e) { var f = e.target.files; if (f && f.length) importerResultats(Array.prototype.slice.call(f)); e.target.value = ''; });
     $('#f-audio').addEventListener('change', function (e) {
       var f = e.target.files[0]; e.target.value = '';
       if (!f || !cibleSon) return;
