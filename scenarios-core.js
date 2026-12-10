@@ -654,12 +654,108 @@
     return b + '-360-scorm.zip';
   }
 
+  /* ---------- Scénarios protégés par mot de passe (même format de clés que l'outil 3D) ----------
+   * Le scénario est chiffré (AES-GCM 256) avec une clé aléatoire, gardée deux fois : sous le mot de passe du
+   * scénario (PBKDF2-SHA-256, 310 000 itérations) et sous la clé publique des TI (RSA-OAEP), si le site en a une.
+   * Restent lisibles : titre, programme, nombre de scènes et identifiants des médias (pour la liste et le ménage). */
+  var ITERATIONS = 310000;
+  function subtil() { var c = (typeof crypto !== 'undefined' && crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto); if (!c || !c.subtle) throw new Error('Le chiffrement n’est pas disponible dans ce navigateur (il faut une page https).'); return c; }
+  function b64(u) { u = u instanceof Uint8Array ? u : new Uint8Array(u); var t = ''; for (var i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return typeof btoa === 'function' ? btoa(t) : Buffer.from(t, 'binary').toString('base64'); }
+  function deb64(t) { var bin = typeof atob === 'function' ? atob(t) : Buffer.from(t, 'base64').toString('binary'); var u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function aleatoire(n) { return subtil().getRandomValues(new Uint8Array(n)); }
+  function MotDePasseRefuse() { var e = new Error('Mot de passe incorrect.'); e.code = 'mdp'; return e; }
+  function cleDuMotDePasse(mdp, sel, iterations) {
+    var cs = subtil().subtle;
+    return cs.importKey('raw', versOctets(mdp), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return cs.deriveKey({ name: 'PBKDF2', salt: sel, iterations: iterations || ITERATIONS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function chiffrer(cle, donnees) {
+    var iv = aleatoire(12), brut = typeof donnees === 'string' ? versOctets(donnees) : donnees;
+    return subtil().subtle.encrypt({ name: 'AES-GCM', iv: iv }, cle, brut).then(function (c) { return { iv: b64(iv), contenu: b64(c) }; });
+  }
+  function dechiffrerOctets(cle, c) { return subtil().subtle.decrypt({ name: 'AES-GCM', iv: deb64(c.iv) }, cle, deb64(c.contenu)).then(function (b) { return new Uint8Array(b); }); }
+  function nouvelleCle() { return subtil().subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); }
+  function importerCle(brut) { return subtil().subtle.importKey('raw', brut, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']); }
+  function exporterCle(cle) { return subtil().subtle.exportKey('raw', cle).then(function (b) { return new Uint8Array(b); }); }
+  function envelopperMotDePasse(cle, mdp) {
+    var sel = aleatoire(16);
+    return Promise.all([cleDuMotDePasse(mdp, sel), exporterCle(cle)]).then(function (x) { return chiffrer(x[0], x[1]); })
+      .then(function (c) { return { sel: b64(sel), iterations: ITERATIONS, iv: c.iv, contenu: c.contenu }; });
+  }
+  function envelopperTI(cle, cleTI) {
+    var cs = subtil().subtle;
+    return Promise.all([cs.importKey('jwk', cleTI.publique, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']), exporterCle(cle)])
+      .then(function (x) { return cs.encrypt({ name: 'RSA-OAEP' }, x[0], x[1]); }).then(b64);
+  }
+  function ouvrirAvecMotDePasse(coffre, mdp) {
+    return cleDuMotDePasse(mdp, deb64(coffre.motDePasse.sel), coffre.motDePasse.iterations)
+      .then(function (k) { return dechiffrerOctets(k, coffre.motDePasse); }).then(importerCle)
+      .catch(function () { throw MotDePasseRefuse(); });
+  }
+  function clePriveeTI(cleTI, mdpTI) {
+    return cleDuMotDePasse(mdpTI, deb64(cleTI.privee.sel), cleTI.privee.iterations)
+      .then(function (k) { return dechiffrerOctets(k, cleTI.privee); })
+      .catch(function () { throw MotDePasseRefuse(); });
+  }
+  function ouvrirAvecTI(coffre, mdpTI, cleTI) {
+    if (!coffre.ti) return Promise.reject(new Error('Ce scénario a été protégé avant la configuration du mot de passe des TI.'));
+    var cs = subtil().subtle;
+    return clePriveeTI(cleTI, mdpTI).then(function (pkcs8) {
+      return cs.importKey('pkcs8', pkcs8, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']).catch(function () { throw MotDePasseRefuse(); });
+    }).then(function (privee) { return cs.decrypt({ name: 'RSA-OAEP' }, privee, deb64(coffre.ti)); })
+      .then(function (b) { return importerCle(new Uint8Array(b)); });
+  }
+  /* La clé du scénario, avec son mot de passe ou celui des TI (les deux sont acceptés). */
+  function cleAvec(coffre, mdp, cleTI) {
+    return ouvrirAvecMotDePasse(coffre, mdp).catch(function (e) {
+      if (e.code !== 'mdp' || !cleTI || !coffre.ti) throw e;
+      return ouvrirAvecTI(coffre, mdp, cleTI);
+    });
+  }
+  function creerCleTI(mdpTI) {
+    var cs = subtil().subtle, paire, sel = aleatoire(16);
+    return cs.generateKey({ name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt'])
+      .then(function (p) { paire = p; return Promise.all([cleDuMotDePasse(mdpTI, sel), cs.exportKey('pkcs8', p.privateKey), cs.exportKey('jwk', p.publicKey)]); })
+      .then(function (x) { return chiffrer(x[0], new Uint8Array(x[1])).then(function (c) { return { publique: x[2], privee: { sel: b64(sel), iterations: ITERATIONS, iv: c.iv, contenu: c.contenu } }; }); });
+  }
+  function changerMotDePasseTI(cleTI, ancien, nouveau) {
+    var sel = aleatoire(16);
+    return clePriveeTI(cleTI, ancien).then(function (pkcs8) {
+      return cleDuMotDePasse(nouveau, sel).then(function (k) { return chiffrer(k, pkcs8); });
+    }).then(function (c) { return { publique: cleTI.publique, privee: { sel: b64(sel), iterations: ITERATIONS, iv: c.iv, contenu: c.contenu } }; });
+  }
+  function estCoffre360(x) { return !!x && typeof x === 'object' && x.simfp360Coffre === 1 && !!x.motDePasse && !!x.scenario; }
+  function idsMedias(sc) { var v = {}; porteursMedias(sc).forEach(function (x) { v[x[0][x[1]].id] = true; }); return Object.keys(v); }
+  /* Le coffre à jour pour ce scénario (mêmes enveloppes de clé). */
+  function fermer360(sc, cle, enveloppes) {
+    return chiffrer(cle, JSON.stringify(sc)).then(function (c) {
+      return { simfp360Coffre: 1, titre: sc.titre, programme: sc.programme || '', scenes: sc.scenes.length, medias: idsMedias(sc),
+        motDePasse: enveloppes.motDePasse, ti: enveloppes.ti || undefined, scenario: c };
+    });
+  }
+  function ouvrir360(coffre, cle) { return dechiffrerOctets(cle, coffre.scenario).then(function (o) { return normaliser(JSON.parse(versTexte(o))); }); }
+  function proteger360(sc, mdp, cleTI) {
+    var cle;
+    return nouvelleCle().then(function (k) { cle = k; return Promise.all([envelopperMotDePasse(k, mdp), cleTI ? envelopperTI(k, cleTI) : null]); })
+      .then(function (x) { return fermer360(sc, cle, { motDePasse: x[0], ti: x[1] }); })
+      .then(function (coffre) { return { cle: cle, coffre: coffre }; });
+  }
+  /* Nouveau mot de passe (même clé) ; l'enveloppe TI est ajoutée si elle manquait. */
+  function changerMotDePasse360(coffre, cle, nouveau, cleTI) {
+    return Promise.all([envelopperMotDePasse(cle, nouveau), coffre.ti ? coffre.ti : (cleTI ? envelopperTI(cle, cleTI) : null)]).then(function (x) {
+      var c = JSON.parse(JSON.stringify(coffre)); c.motDePasse = x[0]; if (x[1]) c.ti = x[1]; return c;
+    });
+  }
+
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
     nouvelleReplique: nouvelleReplique, nouvelleReponse: nouvelleReponse, trouverReplique: trouverReplique, repliquesAtteintes: repliquesAtteintes,
     repliqueCourante: repliqueCourante, repondreReplique: repondreReplique, finirDialogue: finirDialogue, dialogueFini: dialogueFini,
     detailReponse: detailReponse, cleReponse: cleReponse,
+    cleAvec: cleAvec, creerCleTI: creerCleTI, changerMotDePasseTI: changerMotDePasseTI, estCoffre360: estCoffre360,
+    fermer360: fermer360, ouvrir360: ouvrir360, proteger360: proteger360, changerMotDePasse360: changerMotDePasse360, idsMedias: idsMedias,
     LANGUES: LANGUES, tx: tx, textesATraduire: textesATraduire, traductionsManquantes: traductionsManquantes,
     temps: temps, texteTemps: texteTemps, visibleA: visibleA,
     refMedia: refMedia, porteursMedias: porteursMedias,

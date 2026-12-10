@@ -132,17 +132,30 @@
 
   /* ---------- Stockage : « Mes scénarios » dans localStorage, médias (partagés par id) dans IndexedDB ---------- */
   var CLE_LISTE = 'simfp.scenarios360', CLE_ANCIENNE = 'simfp.scenario';
-  var mes = { courant: null, liste: [] }; // liste : [{ id, modifie, sc }] ; etat.sc est toujours l'objet sc de l'entrée courante
+  var mes = { courant: null, liste: [] }; // liste : [{ id, modifie, sc, coffre?, cle? }] ; etat.sc est toujours l'objet sc de l'entrée courante
+  /* Scénario protégé : coffre (chiffré) toujours présent ; sc et cle seulement quand il est déverrouillé (en mémoire). */
+  function verrouille(e) { return !!(e && e.coffre && !e.sc); }
+  function titreE(e) { return e.sc ? e.sc.titre : (e.coffre.titre || 'Sans titre'); }
+  function programmeE(e) { return e.sc ? programmeDe(e.sc) : (e.coffre.programme || 'Autre programme'); }
+  function nbScenesE(e) { return e.sc ? e.sc.scenes.length : (e.coffre.scenes || 0); }
+  function stockee(e) { return e.coffre ? { id: e.id, modifie: e.modifie, coffre: e.coffre } : { id: e.id, modifie: e.modifie, sc: e.sc }; }
   function entreeCourante() { return mes.liste.filter(function (e) { return e.id === mes.courant; })[0] || null; }
   var minuterie = null, avertiPlein = false;
+  /* Les scénarios protégés modifiés sont d'abord rechiffrés : rien n'est jamais écrit en clair pour eux. */
   function ecrireListe() {
-    if (LECTURE) return;
-    try { localStorage.setItem(CLE_LISTE, JSON.stringify(mes)); avertiPlein = false; }
-    catch (e) { if (!avertiPlein) { avertiPlein = true; message('Le stockage du navigateur est plein : exportez vos scénarios.'); } }
+    if (LECTURE) return Promise.resolve();
+    var aChiffrer = mes.liste.filter(function (e) { return e.coffre && e.cle && e.sc && e.sale; });
+    return Promise.all(aChiffrer.map(function (e) {
+      e.sale = false;
+      return C.fermer360(e.sc, e.cle, e.coffre).then(function (c) { e.coffre = c; }, function () { e.sale = true; });
+    })).then(function () {
+      try { localStorage.setItem(CLE_LISTE, JSON.stringify({ courant: mes.courant, liste: mes.liste.map(stockee) })); avertiPlein = false; }
+      catch (e) { if (!avertiPlein) { avertiPlein = true; message('Le stockage du navigateur est plein : exportez vos scénarios.'); } }
+    });
   }
   function sauver() {
     var e = entreeCourante();
-    if (e) e.modifie = Date.now();
+    if (e) { e.modifie = Date.now(); if (e.coffre) e.sale = true; }
     clearTimeout(minuterie);
     minuterie = setTimeout(ecrireListe, 250);
   }
@@ -151,7 +164,10 @@
     try { brut = JSON.parse(localStorage.getItem(CLE_LISTE) || 'null'); } catch (e) { brut = null; }
     if (brut && Array.isArray(brut.liste)) {
       brut.liste.forEach(function (e) {
-        try { mes.liste.push({ id: String(e.id || genIdScenario()), modifie: Number(e.modifie) || Date.now(), sc: C.normaliser(e.sc) }); } catch (err) { /* entrée illisible ignorée */ }
+        try {
+          if (C.estCoffre360(e.coffre)) mes.liste.push({ id: String(e.id || genIdScenario()), modifie: Number(e.modifie) || Date.now(), sc: null, coffre: e.coffre });
+          else mes.liste.push({ id: String(e.id || genIdScenario()), modifie: Number(e.modifie) || Date.now(), sc: C.normaliser(e.sc) });
+        } catch (err) { /* entrée illisible ignorée */ }
       });
       mes.courant = brut.courant;
     }
@@ -201,8 +217,136 @@
   }
   function mediasInutilises() {
     var utilises = {};
-    mes.liste.forEach(function (e) { C.porteursMedias(e.sc).forEach(function (x) { utilises[x[0][x[1]].id] = true; }); });
+    mes.liste.forEach(function (e) {
+      if (e.sc) C.porteursMedias(e.sc).forEach(function (x) { utilises[x[0][x[1]].id] = true; });
+      if (e.coffre) (e.coffre.medias || []).forEach(function (id) { utilises[id] = true; });
+    });
     Object.keys(medias).forEach(function (id) { if (!utilises[id]) retirerMedia(id); });
+  }
+
+
+  /* ---------- Mots de passe : celui de chaque scénario, et celui des TI (le même que dans l'outil 3D) ---------- */
+  var cleTI = null, sourceTI = null, promesseTI = null, MINIMUM_MDP = 8;
+  function chargerCleTI() {
+    if (promesseTI) return promesseTI;
+    promesseTI = fetch('./cle-ti.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (k) {
+      if (k && k.publique && k.privee) { cleTI = k; sourceTI = 'site'; return; }
+      try { var l = JSON.parse(localStorage.getItem('simfp.cleTI') || 'null'); if (l && l.publique && l.privee) { cleTI = l; sourceTI = 'navigateur'; } } catch (e) { /* aucune */ }
+    });
+    return promesseTI;
+  }
+  function champMdp(ph, auto) { return h('input', { type: 'password', placeholder: ph || '', autocomplete: auto || 'current-password' }); }
+  /* Demande le mot de passe d'un scénario protégé (ou celui des TI), puis le déverrouille et continue. */
+  function demanderMotDePasse(e, suite, titre, texte, bouton) {
+    var mdp = champMdp('Mot de passe'), erreur = h('p', { 'class': 'pb', hidden: true }), ok = h('button', { type: 'submit', 'class': 'primary', text: bouton || 'Ouvrir le scénario' });
+    var form = h('form', { onsubmit: function (ev) {
+      ev.preventDefault();
+      if (!mdp.value) return;
+      ok.disabled = true; ok.textContent = 'Vérification…'; erreur.hidden = true;
+      chargerCleTI().then(function () { return C.cleAvec(e.coffre, mdp.value, cleTI); }).then(function (cle) {
+        if (e.sc) return null;
+        return C.ouvrir360(e.coffre, cle).then(function (sc) { e.sc = sc; e.cle = cle; e.sale = false; });
+      }).then(function () { fermerFenetre(); suite(); }).catch(function (err) {
+        ok.disabled = false; ok.textContent = bouton || 'Ouvrir le scénario';
+        erreur.textContent = '✘ ' + (err && err.message ? err.message : 'Mot de passe incorrect.'); erreur.hidden = false; mdp.select();
+      });
+    } }, [
+      h('p', { 'class': 'muted', text: texte || 'Ce scénario est protégé par un mot de passe. Entrez son mot de passe, ou celui des TI, pour l’ouvrir.' }),
+      mdp, erreur,
+      h('div', { 'class': 'ligne pied' }, [ok, h('span', { 'class': 'espace' }), h('button', { type: 'button', text: 'Annuler', onclick: fermerFenetre })])
+    ]);
+    fenetre(titre || '🔒 ' + titreE(e), [form], []);
+    setTimeout(function () { mdp.focus(); }, 0);
+  }
+  /* Referme un scénario protégé : il est rechiffré, puis oublié en mémoire. */
+  function verrouiller(e) {
+    if (!e || !e.coffre || !e.sc) return Promise.resolve();
+    return ecrireListe().then(function () {
+      e.sc = null; e.cle = null; e.sale = false;
+      if (mes.courant === e.id) {
+        if (etat.mode === 'play') editer();
+        fermerDialogue();
+        var libres = mes.liste.filter(function (x) { return !verrouille(x); }).sort(function (a, b) { return b.modifie - a.modifie; });
+        var meme = libres.filter(function (x) { return programmeE(x) === filtre; })[0] || libres[0];
+        if (meme) ouvrirScenario(meme.id); else ajouterEntree(C.nouveauScenario(filtre === 'Autre programme' ? '' : filtre));
+      } else rendreScenarios();
+    });
+  }
+  function verrouillerTout() { return Promise.all(mes.liste.filter(function (x) { return x.coffre && x.sc; }).map(verrouiller)); }
+  function carteProtection(e) {
+    var carte = h('div', { 'class': 'card' }), info = h('p', { 'class': 'small', hidden: true });
+    function dire(t, bon) { info.textContent = (bon ? '✓ ' : '✘ ') + t; info.className = 'small ' + (bon ? 'ok' : 'pb'); info.hidden = false; }
+    carte.appendChild(h('h2', { text: '🔒 Mot de passe du scénario' }));
+    if (!cleTI) carte.appendChild(h('p', { 'class': 'pb avert', text: 'Le mot de passe des TI n’est pas encore configuré (bouton 🔑 en bas de la colonne de gauche) : un mot de passe oublié ne pourra pas être récupéré.' }));
+    var nouveau = champMdp('Nouveau mot de passe (8 caractères ou plus)', 'new-password'), conf = champMdp('Confirmer le nouveau mot de passe', 'new-password');
+    function valide() {
+      if (nouveau.value.length < MINIMUM_MDP) { dire('Le mot de passe doit avoir au moins 8 caractères.'); return false; }
+      if (nouveau.value !== conf.value) { dire('La confirmation ne correspond pas.'); return false; }
+      return true;
+    }
+    if (!e.coffre) {
+      carte.appendChild(h('p', { 'class': 'muted small', text: 'Sans mot de passe, ce scénario s’ouvre librement dans ce navigateur. Protégé, son contenu (textes, questions, dialogues) est chiffré : il ne s’ouvre, ne se modifie et ne se supprime qu’avec son mot de passe ou celui des TI. Les photos, vidéos et sons ne sont pas chiffrés.' }));
+      carte.appendChild(nouveau); carte.appendChild(conf);
+      var bt = h('button', { type: 'button', 'class': 'primary', text: 'Protéger le scénario', onclick: function () {
+        if (!valide()) return;
+        bt.disabled = true; bt.textContent = 'Chiffrement…';
+        C.proteger360(e.sc, nouveau.value, cleTI).then(function (o) {
+          e.coffre = o.coffre; e.cle = o.cle; e.sale = false;
+          return ecrireListe();
+        }).then(function () { rafraichir(); message('Scénario protégé.'); }).catch(function (err) { bt.disabled = false; bt.textContent = 'Protéger le scénario'; dire(err.message); });
+      } });
+      carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:8px' }, [bt]));
+    } else {
+      carte.appendChild(h('p', { 'class': 'muted small', text: '🔒 Ce scénario est protégé' + (e.coffre.ti ? ' (récupérable par les TI)' : ' (sans récupération par les TI)') + '. Il se verrouille quand vous quittez l’onglet. Pour changer ou retirer son mot de passe, entrez d’abord le mot de passe actuel, ou celui des TI.' }));
+      var actuel = champMdp('Mot de passe actuel (ou des TI)');
+      carte.appendChild(actuel); carte.appendChild(nouveau); carte.appendChild(conf);
+      var verifier = function () { if (!actuel.value) return Promise.reject(new Error('Entrez le mot de passe actuel.')); return C.cleAvec(e.coffre, actuel.value, cleTI); };
+      carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:8px' }, [
+        h('button', { type: 'button', 'class': 'primary', text: 'Changer le mot de passe', onclick: function () {
+          if (!valide()) return;
+          verifier().then(function () { return C.changerMotDePasse360(e.coffre, e.cle, nouveau.value, cleTI); })
+            .then(function (c) { e.coffre = c; return ecrireListe(); }).then(function () { rafraichir(); message('Mot de passe changé.'); }).catch(function (err) { dire(err.message); });
+        } }),
+        h('button', { type: 'button', text: 'Retirer la protection', onclick: function () {
+          verifier().then(function () { delete e.coffre; e.cle = null; e.sale = false; return ecrireListe(); })
+            .then(function () { rafraichir(); message('Protection retirée.'); }).catch(function (err) { dire(err.message); });
+        } }),
+        h('button', { type: 'button', text: 'Verrouiller maintenant', onclick: function () { verrouiller(e); } })
+      ]));
+    }
+    carte.appendChild(info);
+    return carte;
+  }
+  /* Le mot de passe des TI : créé une fois, changé seulement avec l'actuel. Même clé que l'outil 3D. */
+  function panneauTI() {
+    chargerCleTI().then(function () {
+      var info = h('p', { 'class': 'small', hidden: true }), ancien = champMdp('Mot de passe actuel des TI');
+      var nouveau = champMdp('Nouveau mot de passe des TI (8 caractères ou plus)', 'new-password'), conf = champMdp('Confirmer', 'new-password');
+      function dire(t, bon) { info.textContent = (bon ? '✓ ' : '✘ ') + t; info.className = 'small ' + (bon ? 'ok' : 'pb'); info.hidden = false; }
+      function faire(action, ok, bt) {
+        if (nouveau.value.length < MINIMUM_MDP) { dire('Le mot de passe doit avoir au moins 8 caractères.'); return; }
+        if (nouveau.value !== conf.value) { dire('La confirmation ne correspond pas.'); return; }
+        bt.disabled = true;
+        action().then(function (k) {
+          cleTI = k; sourceTI = sourceTI === 'site' ? 'site' : 'navigateur';
+          try { localStorage.setItem('simfp.cleTI', JSON.stringify(k)); } catch (e) { /* stockage plein */ }
+          telecharger('cle-ti.json', new Blob([JSON.stringify(k, null, 2)], { type: 'application/json' }));
+          ancien.value = nouveau.value = conf.value = '';
+          dire(ok + ' Il fonctionne déjà dans ce navigateur. Le fichier « cle-ti.json » vient d’être téléchargé : publié avec le site, il vaudra pour tous les postes et les deux outils.', true);
+        }).catch(function (err) { dire(err.message || 'Mot de passe incorrect.'); }).then(function () { bt.disabled = false; });
+      }
+      var contenu = [h('p', { 'class': 'muted', text: 'Le mot de passe des TI ouvre tout scénario protégé après sa configuration, et permet de remettre un mot de passe oublié. C’est le même dans la Simulation 3D et dans les Scénarios 360°. Il ne se change qu’avec le mot de passe actuel des TI.' })];
+      var bt;
+      if (!cleTI) {
+        bt = h('button', { type: 'button', 'class': 'primary', text: 'Créer le mot de passe des TI', onclick: function () { faire(function () { return C.creerCleTI(nouveau.value); }, 'Mot de passe des TI créé.', bt); } });
+        contenu.push(nouveau, conf, h('div', { 'class': 'ligne' }, [bt]));
+      } else {
+        bt = h('button', { type: 'button', 'class': 'primary', text: 'Changer le mot de passe des TI', onclick: function () { faire(function () { return C.changerMotDePasseTI(cleTI, ancien.value, nouveau.value); }, 'Mot de passe des TI changé.', bt); } });
+        contenu.push(h('p', { 'class': 'ok', text: '✓ Configuré ' + (sourceTI === 'site' ? 'pour tout le site' : 'dans ce navigateur seulement (publiez cle-ti.json avec le site pour qu’il vaille partout)') + '.' }), ancien, nouveau, conf, h('div', { 'class': 'ligne' }, [bt]));
+      }
+      contenu.push(info);
+      fenetre('🔑 Mot de passe des TI', contenu, [h('span', { 'class': 'espace' }), h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
+    });
   }
 
   /* ---------- Rendu 3D ---------- */
@@ -796,7 +940,7 @@
   }
   function programmesOfferts() {
     var programmes = PROGRAMMES.slice();
-    mes.liste.forEach(function (e) { var p = programmeDe(e.sc); if (programmes.indexOf(p) < 0) programmes.splice(programmes.length - 1, 0, p); });
+    mes.liste.forEach(function (e) { var p = programmeE(e); if (programmes.indexOf(p) < 0) programmes.splice(programmes.length - 1, 0, p); });
     return programmes;
   }
   function selectProgrammes(valeur, surChange) {
@@ -813,15 +957,15 @@
     if (programmesOfferts().indexOf(filtre) < 0) filtre = PROGRAMMES[0]; // valeur inconnue (venue de l'autre page) : premier programme
     c.appendChild(h('label', { 'class': 'filter' }, ['Programme (DEP)', selectProgrammes(filtre, function (p) {
       choisirFiltre(p);
-      var premier = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
+      var premier = mes.liste.filter(function (e) { return programmeE(e) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
       if (premier) ouvrirScenario(premier.id); else rendreScenarios();
     })]));
-    var liste = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; });
+    var liste = mes.liste.filter(function (e) { return programmeE(e) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; });
     liste.forEach(function (e) {
       c.appendChild(h('div', { 'class': 'scenario-item' + (e.id === mes.courant ? ' active' : ''), onclick: function () { ouvrirScenario(e.id); } }, [
-        h('div', { 'class': 'title', text: e.sc.titre || 'Sans titre' }),
-        h('div', { 'class': 'meta', text: programmeDe(e.sc) }),
-        h('div', { 'class': 'meta', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
+        h('div', { 'class': 'title', text: (e.coffre ? (verrouille(e) ? '🔒 ' : '🔓 ') : '') + (titreE(e) || 'Sans titre') }),
+        h('div', { 'class': 'meta', text: programmeE(e) }),
+        h('div', { 'class': 'meta', text: nbScenesE(e) + (nbScenesE(e) > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
       ]));
     });
     if (!liste.length) c.appendChild(h('p', { 'class': 'muted small', text: 'Aucun scénario dans ce programme. Créez-en un avec « Nouveau », importez un fichier ou copiez-en un de la bibliothèque.' }));
@@ -833,7 +977,7 @@
       if (!du.length) return;
       zoneBiblio.appendChild(h('h3', { 'class': 'titre-biblio', text: '📚 Bibliothèque partagée' }));
       du.forEach(function (x) {
-        var copie = mes.liste.filter(function (e) { return e.sc.titre === x.titre; })[0];
+        var copie = mes.liste.filter(function (e) { return titreE(e) === x.titre; })[0];
         zoneBiblio.appendChild(h('div', { 'class': 'scenario-item biblio', title: copie ? 'Ouvrir votre copie' : 'Copier dans mes scénarios pour le modifier', onclick: function (ev) {
           if (copie) { ouvrirScenario(copie.id); return; }
           var item = ev.currentTarget; item.classList.add('charge'); message('Téléchargement de « ' + x.titre + ' »…');
@@ -854,6 +998,7 @@
     ]));
     c.appendChild(h('p', { 'class': 'muted small rappel-partage' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
       h('a', { href: '#', text: 'Voir tous mes scénarios…', onclick: function (ev) { ev.preventDefault(); afficherMes(); } })]));
+    c.appendChild(h('button', { type: 'button', 'class': 'bouton-ti', title: 'Mot de passe des TI', text: '🔑 Mot de passe TI', onclick: panneauTI }));
   }
   /* ---------- Traductions (saisie par l'enseignant) ---------- */
   function langueSaisie() { var lg = etat.langueSaisie || 'fr'; return lg !== 'fr' && (etat.sc.langues || []).indexOf(lg) >= 0 ? lg : 'fr'; }
@@ -948,9 +1093,10 @@
       h('div', { 'class': 'ligne' }, [
         h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); fermerFenetre(); } }),
         h('button', { type: 'button', text: 'Exporter (.zip)', onclick: exporter }),
-        h('button', { type: 'button', 'class': 'danger', text: 'Supprimer ce scénario', onclick: function () { supprimer(e); fermerFenetre(); } })
+        h('button', { type: 'button', 'class': 'danger', text: 'Supprimer ce scénario', onclick: function () { supprimer(e); } })
       ])
     ]));
+    if (e) o.appendChild(carteProtection(e));
   }
   var resultatsTous = false;
   function rendreResultats() {
@@ -1477,7 +1623,7 @@
       if (!e) { echec('Ce scénario n’est pas enregistré dans ce navigateur.'); return; }
       bdTout().then(function (lignes) {
         (lignes || []).forEach(function (l) { medias[l.id] = { blob: l.blob, url: URL.createObjectURL(l.blob) }; });
-        lancerLecture(e.sc);
+        chargerCleTI().then(function () { if (verrouille(e)) demanderMotDePasse(e, function () { lancerLecture(e.sc); }); else lancerLecture(e.sc); });
       });
     } else echec('Aucun scénario indiqué.');
   }
@@ -1602,9 +1748,15 @@
     });
     return Promise.all(promesses).then(function (f) { return { fichiers: f, manquants: manquants }; });
   }
-  function zipDe(scs, plusieurs) {
-    return fichiersMedias(scs).then(function (r) {
+  function zipDe(scs, plusieurs, coffres) {
+    var faux = (coffres || []).map(function (c) { return { scenes: [{ media: null, audio: null, points: (c.medias || []).map(function (id) { return { audio: { id: id, nom: id, mime: medias[id] ? medias[id].blob.type : '' } }; }) }] }; });
+    return fichiersMedias(scs.concat(faux)).then(function (r) {
       var json = plusieurs ? { version: 1, scenarios: scs } : scs[0];
+      if (coffres && coffres.length) {
+        json.proteges = coffres;
+        json.mediasProteges = {};
+        coffres.forEach(function (c) { (c.medias || []).forEach(function (id) { if (medias[id]) json.mediasProteges[id] = medias[id].blob.type || ''; }); });
+      }
       r.fichiers.unshift({ nom: plusieurs ? 'scenarios.json' : 'scenario.json', donnees: C.versOctets(JSON.stringify(json, null, 2)) });
       if (r.manquants) message(r.manquants + ' média(s) introuvable(s) dans ce navigateur : ils ne sont pas dans le fichier.');
       return new Blob([C.zipCreer(r.fichiers)], { type: 'application/zip' });
@@ -1632,7 +1784,10 @@
   function toutExporter() {
     if (!mes.liste.length) return;
     var jour = new Date().toISOString().slice(0, 10);
-    zipDe(mes.liste.map(function (e) { return e.sc; }), true).then(function (blob) { telecharger('scenarios-360-' + jour + '.zip', blob); });
+    var clairs = mes.liste.filter(function (e) { return !e.coffre; }).map(function (e) { return e.sc; });
+    var proteges = mes.liste.filter(function (e) { return e.coffre; });
+    // Les scénarios protégés partent chiffrés (avec leurs médias) : ils se rouvrent avec leur mot de passe.
+    ecrireListe().then(function () { return zipDe(clairs, true, proteges.map(function (e) { return e.coffre; })); }).then(function (blob) { telecharger('scenarios-360-' + jour + '.zip', blob); });
   }
   /* Ajoute à « Mes scénarios » les scénarios d'une archive ; renvoie le nombre ajouté. */
   function importerOctets(oct) {
@@ -1640,7 +1795,9 @@
     var un = entrees.filter(function (e) { return e.nom === 'scenario.json'; })[0];
     var plusieurs = entrees.filter(function (e) { return e.nom === 'scenarios.json'; })[0];
     if (!un && !plusieurs) throw new Error('Cette archive ne contient pas de scénario 360°.');
-    var bruts = un ? [JSON.parse(C.versTexte(un.donnees))] : (JSON.parse(C.versTexte(plusieurs.donnees)).scenarios || []);
+    var lot = un ? null : JSON.parse(C.versTexte(plusieurs.donnees));
+    var bruts = un ? [JSON.parse(C.versTexte(un.donnees))] : (lot.scenarios || []);
+    var coffres = (lot && Array.isArray(lot.proteges) ? lot.proteges : []).filter(C.estCoffre360);
     var scs = bruts.map(function (b) { return C.normaliser(b); });
     var attente = [];
     scs.forEach(function (sc) {
@@ -1652,9 +1809,20 @@
         else x[0][x[1]] = null;
       });
     });
+    var deja = mes.liste.map(function (e) { return e.coffre && e.coffre.scenario.contenu; });
+    coffres = coffres.filter(function (c) { return deja.indexOf(c.scenario.contenu) < 0; });
+    coffres.forEach(function (c) {
+      (c.medias || []).forEach(function (id) {
+        if (medias[id]) return;
+        var e = entrees.filter(function (z) { return z.nom.indexOf('media/' + id + '.') === 0; })[0];
+        if (e) attente.push(enregistrerMedia(id, new Blob([e.donnees], { type: (lot.mediasProteges || {})[id] || '' })));
+      });
+    });
     return Promise.all(attente).then(function () {
+      coffres.forEach(function (c) { mes.liste.push({ id: genIdScenario(), modifie: Date.now(), sc: null, coffre: c }); });
+      if (coffres.length && !scs.length) { ecrireListe(); rendreScenarios(); }
       scs.forEach(function (sc, i) { ajouterEntree(sc, i < scs.length - 1); });
-      return scs.length;
+      return scs.length + coffres.length;
     });
   }
   function importer(fichier) {
@@ -1674,10 +1842,11 @@
   function ouvrirScenario(id) {
     var e = mes.liste.filter(function (x) { return x.id === id; })[0];
     if (!e) return;
+    if (verrouille(e)) { demanderMotDePasse(e, function () { ouvrirScenario(id); }); return; }
     if (etat.mode === 'play') editer();
     mes.courant = e.id;
     etat.sc = e.sc;
-    if (!LECTURE) choisirFiltre(programmeDe(e.sc));
+    if (!LECTURE) choisirFiltre(programmeE(e));
     etat.sceneId = C.trouverScene(e.sc, e.sc.depart) ? e.sc.depart : (e.sc.scenes[0] ? e.sc.scenes[0].id : null);
     etat.pointId = null; etat.outil = null; etat.cleSupport = null;
     if (etat.onglet === 'apercu') etat.onglet = 'scenes';
@@ -1689,13 +1858,15 @@
     fermerFenetre();
   }
   function dupliquer(e) {
+    if (verrouille(e)) { demanderMotDePasse(e, function () { dupliquer(e); }); return; }
     var copie = C.normaliser(JSON.parse(JSON.stringify(e.sc)));
     copie.titre = e.sc.titre + ' (copie)';
     ajouterEntree(copie, true);
     afficherMes();
   }
-  function supprimer(e) {
-    if (!confirm('Supprimer « ' + e.sc.titre + ' » de ce navigateur ? Exportez-le d’abord si vous voulez le garder.')) return;
+  function supprimer(e, verifie) {
+    if (e.coffre && !verifie) { demanderMotDePasse(e, function () { supprimer(e, true); }, 'Supprimer « ' + titreE(e) + ' »', 'Ce scénario est protégé. Entrez son mot de passe, ou celui des TI, pour le supprimer.', 'Supprimer'); return; }
+    if (!confirm('Supprimer « ' + titreE(e) + ' » de ce navigateur ? Exportez-le d’abord si vous voulez le garder.')) return;
     mes.liste = mes.liste.filter(function (x) { return x.id !== e.id; });
     mediasInutilises();
     if (mes.courant === e.id) {
@@ -1738,13 +1909,13 @@
       var courant = e.id === mes.courant;
       return h('div', { 'class': 'rangee' + (courant ? ' courante' : '') }, [
         h('div', { 'class': 'infos' }, [
-          h('strong', { text: e.sc.titre || 'Sans titre' }),
-          h('div', { 'class': 'muted', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
+          h('strong', { text: (e.coffre ? (verrouille(e) ? '🔒 ' : '🔓 ') : '') + (titreE(e) || 'Sans titre') }),
+          h('div', { 'class': 'muted', text: nbScenesE(e) + (nbScenesE(e) > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
         ]),
         h('div', { 'class': 'ligne' }, [
           courant ? h('span', { 'class': 'pastille', text: 'ouvert' }) : h('button', { type: 'button', 'class': 'primary', text: 'Ouvrir', onclick: function () { ouvrirScenario(e.id); fermerFenetre(); } }),
           h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); } }),
-          h('button', { type: 'button', text: 'Exporter', onclick: function () { exporterScenario(e.sc); } }),
+          h('button', { type: 'button', text: 'Exporter', onclick: function () { if (verrouille(e)) demanderMotDePasse(e, function () { exporterScenario(e.sc); afficherMes(); }); else exporterScenario(e.sc); } }),
           h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { supprimer(e); } })
         ])
       ]);
@@ -1859,6 +2030,8 @@
     ].filter(Boolean), [h('span', { 'class': 'espace' }), h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
   }
   function proposer() {
+    var ec = entreeCourante();
+    if (ec && ec.coffre) { message('Un scénario protégé ne peut pas être proposé à la bibliothèque : retirez d’abord sa protection (onglet Scénario).'); return; }
     var pbs = C.valider(etat.sc);
     if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, false); return; }
     var sc = etat.sc;
@@ -1936,19 +2109,25 @@
 
     if (LECTURE) { demarrerLecture(); return; }
     chargerListe();
+    chargerCleTI();
+    // Un scénario protégé se verrouille dès qu'on quitte l'onglet (comme dans l'outil 3D).
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') verrouillerTout(); });
+    window.addEventListener('pagehide', function () { verrouillerTout(); });
     bdTout().then(function (lignes) {
       (lignes || []).forEach(function (l) { medias[l.id] = { blob: l.blob, url: URL.createObjectURL(l.blob) }; });
-      var dansFiltre = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
+      var libres = mes.liste.filter(function (e) { return !verrouille(e); }).sort(function (a, b) { return b.modifie - a.modifie; });
+      var dansFiltre = libres.filter(function (e) { return programmeE(e) === filtre; })[0];
       var courant = entreeCourante();
-      if (courant && programmeDe(courant.sc) === filtre) ouvrirScenario(courant.id);
+      if (courant && !verrouille(courant) && programmeE(courant) === filtre) ouvrirScenario(courant.id);
       else if (dansFiltre) ouvrirScenario(dansFiltre.id);
-      else if (courant) ouvrirScenario(courant.id);
+      else if (courant && !verrouille(courant)) ouvrirScenario(courant.id);
+      else if (libres.length) ouvrirScenario(libres[0].id);
       else ajouterEntree(C.nouveauScenario(filtre === 'Autre programme' ? '' : filtre));
       mediasInutilises();
     });
   }
   // API minimale pour les tests automatisés
-  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, sons: function () { return { scene: !sonScene.paused, boucle: sonScene.loop, point: !sonPoint.paused }; }, exporterScorm: exporterScorm, scorm: scorm };
+  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, sons: function () { return { scene: !sonScene.paused, boucle: sonScene.loop, point: !sonPoint.paused }; }, exporterScorm: exporterScorm, scorm: scorm, verrouiller: verrouiller, toutExporter: toutExporter, panneauTI: panneauTI };
 
   var sc = document.querySelector('a-scene');
   if (sc.hasLoaded) demarrer(); else sc.addEventListener('loaded', demarrer);
