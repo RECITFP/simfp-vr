@@ -51,7 +51,7 @@
       #astuce { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 10px; padding: 6px 12px; font-size: 13px; color: var(--doux); max-width: 90%; text-align: center; }
       #hud { position: absolute; top: 10px; left: 12px; z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
       #dialogue { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
-      #dialogue[hidden], #toast[hidden], #problemes[hidden] { display: none; }
+      #dialogue[hidden], #toast[hidden], #problemes[hidden], #fenetre[hidden] { display: none; }
       #dialogue > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 22px; width: min(520px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; }
       #dialogue h2 { font-size: 20px; }
       #dialogue p { font-size: 17px; line-height: 1.45; white-space: pre-wrap; }
@@ -60,6 +60,14 @@
       #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 40; background: #1a2229; border: 1px solid var(--bleu); border-radius: 12px; padding: 10px 18px; font-size: 16px; }
       #problemes { position: fixed; inset: 0; z-index: 35; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
       #problemes > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 20px; width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
+      #fenetre { position: fixed; inset: 0; z-index: 34; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
+      #fenetre > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 20px; width: min(760px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
+      #fenetre h2 { font-size: 19px; }
+      #fenetre .rangee { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+      #fenetre .rangee.courante { border-color: var(--bleu); }
+      #fenetre .rangee .infos { min-width: 220px; flex: 1; }
+      #fenetre .pied { margin-top: 14px; flex-wrap: wrap; }
+      #fenetre .espace { flex: 1; }
       #credit { font-size: 12px; color: var(--doux); padding: 4px 12px; border-top: 1px solid var(--bord); background: var(--carte); }
       #credit a { color: #9fc7ff; }
       #video-cache { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -73,10 +81,10 @@
       <strong>SimFP VR · Scénarios 360°</strong>
       <input id="titre" type="text" aria-label="Titre du scénario" />
       <span class="espace"></span>
-      <button id="b-exemple" type="button">Charger l’exemple</button>
-      <button id="b-nouveau" type="button">Nouveau</button>
-      <button id="b-ouvrir" type="button">Ouvrir (.zip)</button>
-      <button id="b-export" type="button">Exporter (.zip)</button>
+      <button id="b-mes" type="button">📂 Mes scénarios</button>
+      <button id="b-biblio" type="button">📚 Bibliothèque</button>
+      <button id="b-nouveau" type="button">+ Nouveau</button>
+      <button id="b-export" type="button" title="Exporter le scénario ouvert, avec ses photos et vidéos">Exporter (.zip)</button>
       <button id="b-jouer" class="principal" type="button">▶ Jouer</button>
       <button id="b-editer" type="button" hidden>✎ Retour à l’édition</button>
       <input id="f-ouvrir" type="file" accept=".zip" hidden />
@@ -99,11 +107,12 @@
       </section>
       <aside id="droite" aria-label="Propriétés"></aside>
     </main>
-    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Tout est enregistré dans ce navigateur ; partagez vos scénarios avec « Exporter (.zip) ».</div>
+    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Vos scénarios sont enregistrés dans ce navigateur (« Mes scénarios ») ; exportez-les pour les garder ou les partager.</div>
     <video id="video-cache" playsinline webkit-playsinline loop crossorigin="anonymous"></video>
     <div id="dialogue" role="dialog" aria-modal="true" hidden></div>
     <div id="toast" role="status" hidden></div>
     <div id="problemes" role="dialog" aria-modal="true" hidden></div>
+    <div id="fenetre" role="dialog" aria-modal="true" hidden></div>
     <script src="./scenarios-core.js"></script>
     <script src="./scenarios-app.js"></script>
   </body>

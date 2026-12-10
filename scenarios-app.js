@@ -30,14 +30,41 @@
   function sceneActive() { return C.trouverScene(etat.sc, etat.sceneId); }
   function pointActif() { var s = sceneActive(); return s && etat.pointId ? C.trouverPoint(s, etat.pointId) : null; }
 
-  /* ---------- Stockage : scénario dans localStorage, médias dans IndexedDB ---------- */
-  var minuterie = null;
-  function sauver() {
-    clearTimeout(minuterie);
-    minuterie = setTimeout(function () {
-      try { localStorage.setItem('simfp.scenario', JSON.stringify(etat.sc)); } catch (e) { /* stockage plein ou refusé */ }
-    }, 250);
+  /* ---------- Stockage : « Mes scénarios » dans localStorage, médias (partagés par id) dans IndexedDB ---------- */
+  var CLE_LISTE = 'simfp.scenarios360', CLE_ANCIENNE = 'simfp.scenario';
+  var mes = { courant: null, liste: [] }; // liste : [{ id, modifie, sc }] ; etat.sc est toujours l'objet sc de l'entrée courante
+  function entreeCourante() { return mes.liste.filter(function (e) { return e.id === mes.courant; })[0] || null; }
+  var minuterie = null, avertiPlein = false;
+  function ecrireListe() {
+    try { localStorage.setItem(CLE_LISTE, JSON.stringify(mes)); avertiPlein = false; }
+    catch (e) { if (!avertiPlein) { avertiPlein = true; message('Le stockage du navigateur est plein : exportez vos scénarios.'); } }
   }
+  function sauver() {
+    var e = entreeCourante();
+    if (e) e.modifie = Date.now();
+    clearTimeout(minuterie);
+    minuterie = setTimeout(ecrireListe, 250);
+  }
+  function chargerListe() {
+    var brut = null;
+    try { brut = JSON.parse(localStorage.getItem(CLE_LISTE) || 'null'); } catch (e) { brut = null; }
+    if (brut && Array.isArray(brut.liste)) {
+      brut.liste.forEach(function (e) {
+        try { mes.liste.push({ id: String(e.id || genIdScenario()), modifie: Number(e.modifie) || Date.now(), sc: C.normaliser(e.sc) }); } catch (err) { /* entrée illisible ignorée */ }
+      });
+      mes.courant = brut.courant;
+    }
+    // Reprise de l'ancienne version (un seul scénario).
+    var ancien = null;
+    try { ancien = JSON.parse(localStorage.getItem(CLE_ANCIENNE) || 'null'); } catch (e) { ancien = null; }
+    if (ancien) {
+      try { var sc = C.normaliser(ancien); if (sc.scenes.length) mes.liste.push({ id: genIdScenario(), modifie: Date.now(), sc: sc }); } catch (e) { /* ignoré */ }
+      localStorage.removeItem(CLE_ANCIENNE);
+    }
+    if (!entreeCourante() && mes.liste.length) mes.courant = plusRecente().id;
+  }
+  function genIdScenario() { return 'sc' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+  function plusRecente() { return mes.liste.slice().sort(function (a, b) { return b.modifie - a.modifie; })[0]; }
   function ouvrirBD() {
     return new Promise(function (ok, ko) {
       if (!window.indexedDB) return ko(new Error('IndexedDB indisponible'));
@@ -73,7 +100,7 @@
   }
   function mediasInutilises() {
     var utilises = {};
-    etat.sc.scenes.forEach(function (s) { if (s.media) utilises[s.media.id] = true; });
+    mes.liste.forEach(function (e) { e.sc.scenes.forEach(function (s) { if (s.media) utilises[s.media.id] = true; }); });
     Object.keys(medias).forEach(function (id) { if (!utilises[id]) retirerMedia(id); });
   }
 
@@ -576,14 +603,12 @@
     });
   }
   function chargerExemple() {
-    if (etat.sc.scenes.length && !confirm('Remplacer le scénario actuel par l’exemple ?')) return;
     Promise.all([
       panorama('ACCUEIL', '#2b5876', '#4e4376'),
       panorama('CHAMBRE', '#355c3a', '#1b2b1e'),
       panorama('REPRISE', '#7a4a1e', '#3a2410'),
       panorama('BRAVO', '#1e6a6a', '#0d2f3a')
     ]).then(function (imgs) {
-      Object.keys(medias).forEach(retirerMedia);
       var A = C.nouvelleScene('Accueil'), B = C.nouvelleScene('Chambre du patient'), R = C.nouvelleScene('Reprise'), F = C.nouvelleScene('Fin');
       [[A, 0], [B, 1], [R, 2], [F, 3]].forEach(function (x) {
         var id = 'mex' + x[1] + Date.now().toString(36);
@@ -605,82 +630,211 @@
       var retour = C.nouveauPoint('navigation', 0, 0); retour.libelle = 'Retour à la chambre'; retour.cible = B.id;
       var rappel = C.nouveauPoint('info', 50, 0); rappel.libelle = 'Rappel'; rappel.texte = 'On se présente et on se lave les mains avant tout geste.';
       R.points.push(retour, rappel);
-      etat.sc = { version: 1, titre: 'Exemple : entrer dans la chambre', depart: A.id, scenes: [A, B, R, F] };
-      etat.sceneId = A.id;
-      etat.pointId = null;
-      etat.cleSupport = null;
-      $('#titre').value = etat.sc.titre;
-      sauver();
-      rafraichir();
+      ajouterEntree({ version: 1, titre: 'Exemple : entrer dans la chambre', depart: A.id, scenes: [A, B, R, F] });
+      message('Exemple ajouté à « Mes scénarios ».');
     });
   }
 
-  /* ---------- Export / import (.zip : scenario.json + media/) ---------- */
+  /* ---------- Export / import (.zip : scenario.json ou scenarios.json + media/) ---------- */
   function extension(m) {
     var ext = (m.nom.match(/\.([A-Za-z0-9]{1,5})$/) || [])[1];
     return ext ? ext.toLowerCase() : 'bin';
   }
-  function exporter() {
-    var promesses = [];
-    etat.sc.scenes.forEach(function (s) {
-      if (s.media && medias[s.media.id]) {
+  function nomFichier(texte) {
+    return (texte || 'scenario').replace(/[^A-Za-z0-9À-ÿ _.-]/g, '').trim().replace(/\s+/g, '-') || 'scenario';
+  }
+  function telecharger(nom, blob) {
+    var a = h('a', { href: URL.createObjectURL(blob), download: nom });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  /* Médias (sans doublon) de plusieurs scénarios, lus en octets pour le ZIP. */
+  function fichiersMedias(scs) {
+    var vus = {}, promesses = [], manquants = 0;
+    scs.forEach(function (sc) {
+      sc.scenes.forEach(function (s) {
         var m = s.media;
-        promesses.push(new Promise(function (ok) {
-          var r = new FileReader();
-          r.onload = function () { ok({ nom: 'media/' + m.id + '.' + extension(m), donnees: new Uint8Array(r.result) }); };
-          r.readAsArrayBuffer(medias[m.id].blob);
+        if (!m || vus[m.id]) return;
+        vus[m.id] = true;
+        if (!medias[m.id]) { manquants++; return; }
+        promesses.push(medias[m.id].blob.arrayBuffer().then(function (buf) {
+          return { nom: 'media/' + m.id + '.' + extension(m), donnees: new Uint8Array(buf) };
         }));
-      }
+      });
     });
-    Promise.all(promesses).then(function (fichiers) {
-      fichiers.unshift({ nom: 'scenario.json', donnees: C.versOctets(JSON.stringify(etat.sc, null, 2)) });
-      var blob = new Blob([C.zipCreer(fichiers)], { type: 'application/zip' });
-      var a = h('a', { href: URL.createObjectURL(blob), download: (etat.sc.titre || 'scenario').replace(/[^A-Za-z0-9À-ÿ _.-]/g, '').trim().replace(/\s+/g, '-') + '.zip' });
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    return Promise.all(promesses).then(function (f) { return { fichiers: f, manquants: manquants }; });
+  }
+  function zipDe(scs, plusieurs) {
+    return fichiersMedias(scs).then(function (r) {
+      var json = plusieurs ? { version: 1, scenarios: scs } : scs[0];
+      r.fichiers.unshift({ nom: plusieurs ? 'scenarios.json' : 'scenario.json', donnees: C.versOctets(JSON.stringify(json, null, 2)) });
+      if (r.manquants) message(r.manquants + ' média(s) introuvable(s) dans ce navigateur : ils ne sont pas dans le fichier.');
+      return new Blob([C.zipCreer(r.fichiers)], { type: 'application/zip' });
+    });
+  }
+  function exporterScenario(sc) {
+    return zipDe([sc], false).then(function (blob) { telecharger(nomFichier(sc.titre) + '.zip', blob); return blob; });
+  }
+  function exporter() { exporterScenario(etat.sc); }
+  function toutExporter() {
+    if (!mes.liste.length) return;
+    var jour = new Date().toISOString().slice(0, 10);
+    zipDe(mes.liste.map(function (e) { return e.sc; }), true).then(function (blob) { telecharger('scenarios-360-' + jour + '.zip', blob); });
+  }
+  /* Ajoute à « Mes scénarios » les scénarios d'une archive ; renvoie le nombre ajouté. */
+  function importerOctets(oct) {
+    var entrees = C.zipLire(oct);
+    var un = entrees.filter(function (e) { return e.nom === 'scenario.json'; })[0];
+    var plusieurs = entrees.filter(function (e) { return e.nom === 'scenarios.json'; })[0];
+    if (!un && !plusieurs) throw new Error('Cette archive ne contient pas de scénario 360°.');
+    var bruts = un ? [JSON.parse(C.versTexte(un.donnees))] : (JSON.parse(C.versTexte(plusieurs.donnees)).scenarios || []);
+    var scs = bruts.map(function (b) { return C.normaliser(b); });
+    var attente = [];
+    scs.forEach(function (sc) {
+      sc.scenes.forEach(function (s) {
+        if (!s.media) return;
+        if (medias[s.media.id]) return; // déjà présent (même scénario copié deux fois)
+        var e = entrees.filter(function (x) { return x.nom.indexOf('media/' + s.media.id + '.') === 0; })[0];
+        if (e) attente.push(enregistrerMedia(s.media.id, new Blob([e.donnees], { type: s.media.mime || '' })));
+        else s.media = null;
+      });
+    });
+    return Promise.all(attente).then(function () {
+      scs.forEach(function (sc, i) { ajouterEntree(sc, i < scs.length - 1); });
+      return scs.length;
     });
   }
   function importer(fichier) {
     if (!fichier) return;
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        var entrees = C.zipLire(new Uint8Array(r.result));
-        var json = entrees.filter(function (e) { return e.nom === 'scenario.json'; })[0];
-        if (!json) throw new Error('Cette archive ne contient pas de scenario.json.');
-        var sc = C.normaliser(JSON.parse(C.versTexte(json.donnees)));
-        Object.keys(medias).forEach(retirerMedia);
-        var attente = [];
-        sc.scenes.forEach(function (s) {
-          if (!s.media) return;
-          var e = entrees.filter(function (x) { return x.nom.indexOf('media/' + s.media.id + '.') === 0; })[0];
-          if (e) attente.push(enregistrerMedia(s.media.id, new Blob([e.donnees], { type: s.media.mime || '' })));
-          else s.media = null;
-        });
-        Promise.all(attente).then(function () {
-          etat.sc = sc;
-          etat.sceneId = sc.scenes.length ? sc.scenes[0].id : null;
-          etat.pointId = null;
-          etat.cleSupport = null;
-          $('#titre').value = sc.titre;
-          sauver();
-          rafraichir();
-        });
-      } catch (err) { message(err.message); }
-    };
-    r.readAsArrayBuffer(fichier);
+    fichier.arrayBuffer().then(function (buf) { return importerOctets(new Uint8Array(buf)); })
+      .then(function (n) { fermerFenetre(); message(n > 1 ? n + ' scénarios ajoutés à « Mes scénarios ».' : 'Scénario ajouté à « Mes scénarios ».'); })
+      .catch(function (err) { message(err.message); });
+  }
+
+  /* ---------- Mes scénarios ---------- */
+  function ajouterEntree(sc, sansOuvrir) {
+    var e = { id: genIdScenario(), modifie: Date.now(), sc: sc };
+    mes.liste.push(e);
+    if (!sansOuvrir) ouvrirScenario(e.id); else ecrireListe();
+    return e;
+  }
+  function ouvrirScenario(id) {
+    var e = mes.liste.filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+    if (etat.mode === 'play') editer();
+    mes.courant = e.id;
+    etat.sc = e.sc;
+    etat.sceneId = C.trouverScene(e.sc, e.sc.depart) ? e.sc.depart : (e.sc.scenes[0] ? e.sc.scenes[0].id : null);
+    etat.pointId = null; etat.outil = null; etat.cleSupport = null;
+    $('#titre').value = e.sc.titre;
+    if (!e.sc.scenes.length) ajouterScene(); else { ecrireListe(); rafraichir(); }
+    majBoutonMes();
+  }
+  function nouveau() {
+    ajouterEntree(C.nouveauScenario());
+    fermerFenetre();
+  }
+  function dupliquer(e) {
+    var copie = C.normaliser(JSON.parse(JSON.stringify(e.sc)));
+    copie.titre = e.sc.titre + ' (copie)';
+    ajouterEntree(copie, true);
+    afficherMes();
+  }
+  function supprimer(e) {
+    if (!confirm('Supprimer « ' + e.sc.titre + ' » de ce navigateur ? Exportez-le d’abord si vous voulez le garder.')) return;
+    mes.liste = mes.liste.filter(function (x) { return x.id !== e.id; });
+    mediasInutilises();
+    if (mes.courant === e.id) {
+      if (mes.liste.length) ouvrirScenario(plusRecente().id); else ajouterEntree(C.nouveauScenario());
+    } else ecrireListe();
+    majBoutonMes();
+    afficherMes();
+  }
+  function majBoutonMes() { var b = $('#b-mes'); if (b) b.textContent = '📂 Mes scénarios (' + mes.liste.length + ')'; }
+  function dateCourte(t) {
+    try { return new Date(t).toLocaleString('fr-CA', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; }
+  }
+  function fermerFenetre() { var f = $('#fenetre'); f.hidden = true; vider(f); }
+  function fenetre(titre, contenu, pied) {
+    var f = $('#fenetre');
+    vider(f);
+    f.appendChild(h('div', {}, [h('h2', { text: titre })].concat(contenu, [h('div', { 'class': 'ligne pied' }, pied)])));
+    f.hidden = false;
+  }
+  function afficherMes() {
+    var lignes = mes.liste.slice().sort(function (a, b) { return b.modifie - a.modifie; }).map(function (e) {
+      var courant = e.id === mes.courant;
+      return h('div', { 'class': 'carte rangee' + (courant ? ' courante' : '') }, [
+        h('div', { 'class': 'infos' }, [
+          h('strong', { text: e.sc.titre || 'Sans titre' }),
+          h('div', { 'class': 'doux', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
+        ]),
+        h('div', { 'class': 'ligne' }, [
+          courant ? h('span', { 'class': 'pastille', text: 'ouvert' }) : h('button', { type: 'button', 'class': 'principal', text: 'Ouvrir', onclick: function () { ouvrirScenario(e.id); fermerFenetre(); } }),
+          h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); } }),
+          h('button', { type: 'button', text: 'Exporter', onclick: function () { exporterScenario(e.sc); } }),
+          h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { supprimer(e); } })
+        ])
+      ]);
+    });
+    fenetre('Mes scénarios 360°', [
+      h('p', { 'class': 'doux', text: 'Vos scénarios sont enregistrés dans ce navigateur, sur cet appareil. Pour les garder ou les donner à un collègue, exportez-les (.zip).' })
+    ].concat(lignes), [
+      h('button', { type: 'button', 'class': 'principal', text: '+ Nouveau scénario', onclick: nouveau }),
+      h('button', { type: 'button', text: 'Ouvrir un fichier (.zip)', onclick: function () { $('#f-ouvrir').click(); } }),
+      h('button', { type: 'button', text: 'Tout exporter', onclick: toutExporter }),
+      h('button', { type: 'button', text: 'Ajouter l’exemple', onclick: function () { fermerFenetre(); chargerExemple(); } }),
+      h('span', { 'class': 'espace' }),
+      h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })
+    ]);
+  }
+
+  /* ---------- Bibliothèque partagée (bibliotheque-360/ publiée avec le site) ---------- */
+  var COURRIEL_BIBLIO = 'jean-francois.meunier@recit.gouv.qc.ca';
+  function taille(o) { return o > 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
+  function afficherBibliotheque() {
+    fenetre('Bibliothèque partagée', [h('p', { 'class': 'doux', text: 'Chargement…' })], [h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
+    fetch('./bibliotheque-360/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (liste) {
+      var cartes = liste.map(function (x) {
+        return h('div', { 'class': 'carte rangee' }, [
+          h('div', { 'class': 'infos' }, [
+            h('strong', { text: x.titre }),
+            h('div', { 'class': 'doux', text: x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) })
+          ]),
+          h('button', { type: 'button', 'class': 'principal', text: 'Copier dans mes scénarios', onclick: function (ev) {
+            var b = ev.target; b.disabled = true; b.textContent = 'Téléchargement…';
+            fetch('./bibliotheque-360/' + encodeURIComponent(x.fichier)).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable dans la bibliothèque.'); return r.arrayBuffer(); })
+              .then(function (buf) { return importerOctets(new Uint8Array(buf)); })
+              .then(function () { fermerFenetre(); message('« ' + x.titre + ' » est copié dans « Mes scénarios ». Vous pouvez le modifier.'); })
+              .catch(function (err) { b.disabled = false; b.textContent = 'Copier dans mes scénarios'; message(err.message); });
+          } })
+        ]);
+      });
+      fenetre('Bibliothèque partagée', [
+        h('p', { 'class': 'doux', text: 'Scénarios 360° partagés entre les enseignants. Copiez-en un pour l’adapter : votre copie est à vous, l’original ne change pas.' })
+      ].concat(cartes.length ? cartes : [h('p', { text: 'La bibliothèque est vide pour l’instant. Proposez le premier scénario !' })]), [
+        h('button', { type: 'button', text: '📤 Proposer le scénario ouvert', onclick: proposer }),
+        h('span', { 'class': 'espace' }),
+        h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })
+      ]);
+    });
+  }
+  function proposer() {
+    var pbs = C.valider(etat.sc);
+    if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, false); return; }
+    var sc = etat.sc;
+    exporterScenario(sc).then(function (blob) {
+      var nom = nomFichier(sc.titre) + '.zip';
+      var sujet = 'SimFP VR · Proposition pour la bibliothèque 360° : ' + sc.titre;
+      var corps = 'Bonjour,\n\nJe propose le scénario 360° « ' + sc.titre + ' » pour la bibliothèque partagée de SimFP VR.\n\nLe fichier « ' + nom + ' » (' + taille(blob.size) + ') vient d’être téléchargé : il est joint à ce courriel.\n\nMerci !';
+      if (blob.size > 20 * 1048576) message('Le fichier fait ' + taille(blob.size) + ' : trop lourd pour un courriel. Partagez-le par OneDrive ou Google Drive et mettez le lien dans le courriel.');
+      else message('Fichier téléchargé et courriel préparé : joignez le fichier avant d’envoyer.');
+      window.location.href = 'mailto:' + COURRIEL_BIBLIO + '?subject=' + encodeURIComponent(sujet) + '&body=' + encodeURIComponent(corps);
+    });
   }
 
   /* ---------- Démarrage ---------- */
-  function nouveau() {
-    if (etat.sc.scenes.length && !confirm('Commencer un nouveau scénario ? Celui-ci sera effacé de ce navigateur (pensez à l’exporter).')) return;
-    Object.keys(medias).forEach(retirerMedia);
-    etat.sc = C.nouveauScenario();
-    etat.sceneId = null; etat.pointId = null; etat.cleSupport = null;
-    $('#titre').value = etat.sc.titre;
-    ajouterScene();
-  }
   function demarrer() {
     monde = $('#monde'); panneau3d = $('#panneau3d'); video = $('#video-cache');
     var scene = $('a-scene');
@@ -691,26 +845,24 @@
     window.addEventListener('pointerdown', function (e) { dx = e.clientX; dy = e.clientY; etat.glisse = false; }, true);
     window.addEventListener('pointerup', function (e) { etat.glisse = Math.abs(e.clientX - dx) + Math.abs(e.clientY - dy) > 6; }, true);
     $('#titre').addEventListener('change', function (e) { etat.sc.titre = e.target.value || 'Mon scénario'; sauver(); });
+    $('#b-mes').addEventListener('click', afficherMes);
+    $('#b-biblio').addEventListener('click', afficherBibliotheque);
     $('#b-nouveau').addEventListener('click', nouveau);
-    $('#b-exemple').addEventListener('click', chargerExemple);
     $('#b-jouer').addEventListener('click', jouer);
     $('#b-editer').addEventListener('click', editer);
     $('#b-export').addEventListener('click', exporter);
-    $('#b-ouvrir').addEventListener('click', function () { $('#f-ouvrir').click(); });
     $('#f-ouvrir').addEventListener('change', function (e) { importer(e.target.files[0]); e.target.value = ''; });
+    $('#fenetre').addEventListener('click', function (e) { if (e.target.id === 'fenetre') fermerFenetre(); });
 
-    var brut = null;
-    try { brut = JSON.parse(localStorage.getItem('simfp.scenario') || 'null'); } catch (e) { brut = null; }
-    try { if (brut) etat.sc = C.normaliser(brut); } catch (e) { etat.sc = C.nouveauScenario(); }
+    chargerListe();
     bdTout().then(function (lignes) {
       (lignes || []).forEach(function (l) { medias[l.id] = { blob: l.blob, url: URL.createObjectURL(l.blob) }; });
-      if (!etat.sc.scenes.length) { ajouterScene(); } else { etat.sceneId = etat.sc.depart || etat.sc.scenes[0].id; }
-      $('#titre').value = etat.sc.titre;
-      rafraichir();
+      if (mes.liste.length) ouvrirScenario(mes.courant); else ajouterEntree(C.nouveauScenario());
+      mediasInutilises();
     });
   }
   // API minimale pour les tests automatisés
-  window.SimFPScenarios = { etat: etat, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion };
+  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion };
 
   var sc = document.querySelector('a-scene');
   if (sc.hasLoaded) demarrer(); else sc.addEventListener('loaded', demarrer);
