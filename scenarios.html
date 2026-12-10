@@ -66,7 +66,11 @@
       .brand strong { font-size: 1.2em; }
       .brand span { color: var(--muted); }
       .logo-recit-haut { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px 6px; margin-right: 4px; }
-      .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .app-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: 6px; }
+      .app-switch > * { padding: 7px 12px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+      .app-switch > a:hover { background: var(--bg); }
+      .app-switch > .actif { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
       .theme-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .theme-switch button { border: 0; border-radius: 0; padding: 7px 10px; }
       .theme-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -171,7 +175,10 @@
         <div class="brand">
           <img class="logo-recit-haut" src="./recit-fp.png" alt="RÉCIT FP" />
           <strong>SimFP VR</strong>
-          <span class="edition">Scénarios 360° · photos et vidéos</span>
+          <nav class="app-switch edition" aria-label="Choisir l’outil">
+            <a href="./" title="Simulation en réalité virtuelle dans une pièce 3D">🧊 Simulation 3D</a>
+            <span class="actif" aria-current="page" title="Parcours avec vos propres photos et vidéos (360° ou non)">📷 Scénarios 360°</span>
+          </nav>
           <span id="titre-lecture" class="lecture-seul"></span>
         </div>
         <div class="actions edition">
@@ -180,7 +187,6 @@
             <button type="button" data-theme-choix="dark" title="Thème foncé">☾ Foncé</button>
             <button type="button" data-theme-choix="auto" title="Suivre le réglage du système">Auto</button>
           </div>
-          <a class="bouton-lien" href="./" title="Retour à l’éditeur de simulation 3D">🧊 Simulation VR (3D)</a>
           <button id="b-nouveau" type="button">Nouveau</button>
           <button id="b-importer" type="button" title="Ajouter un scénario reçu d’un collègue (.zip)">Importer</button>
           <button id="b-export" type="button" title="Le scénario ouvert, avec ses photos et vidéos, dans un fichier .zip">Exporter</button>
