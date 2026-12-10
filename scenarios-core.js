@@ -504,7 +504,7 @@
   /* ---------- SCORM 1.2 (Moodle) ---------- */
   var SITE_PUBLIC = 'https://simfp.recitfp.qc.ca/';
   /* Relais du casting (« Classe en direct ») : met en relation casques et enseignant par un code de 5 chiffres. */
-  var RELAIS_PUBLIC = '';
+  var RELAIS_PUBLIC = 'wss://simfp-relais.recitfp1.workers.dev';
   function adresseRelais(params, lieu) {
     var r = (params && params.get && params.get('relais')) || '';
     if (!r) try { r = localStorage.getItem('simfp.relais') || ''; } catch (e) { r = ''; }
