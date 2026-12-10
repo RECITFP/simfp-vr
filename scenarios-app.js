@@ -1511,14 +1511,21 @@
     });
   }
   /* Le courriel s'ouvre là où l'enseignant le lit (Outlook Web, Gmail ou le logiciel du poste) : aucun lancement imposé. */
-  function choisirCourriel(sujet, corps, nom, octets) {
+  function peutPartager(f) { try { return !!(f && navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { return false; } }
+  function choisirCourriel(sujet, corps, nom, octets, fichier) {
     var a = COURRIEL_BIBLIO, e = encodeURIComponent;
     var lien = function (texte, url, primaire) { return h('a', { 'class': 'bouton-lien' + (primaire ? ' primaire' : ''), href: url, target: '_blank', rel: 'noopener', text: texte }); };
     fenetre('Proposer à la bibliothèque', [
       h('p', { text: 'Le fichier « ' + nom + ' » (' + taille(octets) + ') est dans vos téléchargements. Envoyez-le par courriel à :' }),
       h('div', { 'class': 'ligne' }, [h('strong', { text: a }), h('button', { type: 'button', 'class': 'petit', text: 'Copier l’adresse', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(a) : Promise.reject()).then(function () { message('Adresse copiée.'); }, function () { window.prompt('Adresse :', a); }); } })]),
       octets > 20 * 1048576 ? h('p', { 'class': 'avert', text: '⚠ Le fichier est trop lourd pour un courriel : déposez-le dans OneDrive ou Google Drive et mettez le lien dans le message.' }) : null,
-      h('p', { 'class': 'muted small', text: 'Ouvrir un message déjà rempli (il reste à joindre le fichier) :' }),
+      peutPartager(fichier) ? h('div', { 'class': 'card' }, [
+        h('button', { type: 'button', 'class': 'primary', text: '📎 Envoyer avec le fichier joint (Mail, Outlook…)', onclick: function () {
+          navigator.share({ files: [fichier], title: sujet, text: corps.replace(/\n\nLe fichier[^\n]*\n/, '\n\n') }).then(function () { fermerFenetre(); message('Envoyé au partage.'); }, function (err) { if (err && err.name !== 'AbortError') message('Le partage n’a pas fonctionné : utilisez un des choix plus bas.'); });
+        } }),
+        h('p', { 'class': 'muted small', style: 'margin:6px 0 0', text: 'Ouvre le menu Partager de l’ordinateur : choisissez Mail (ou Outlook), le fichier est déjà joint. Écrivez l’adresse ci-dessus comme destinataire.' })
+      ]) : null,
+      h('p', { 'class': 'muted small', text: 'Ou ouvrir un message déjà rempli (il reste à joindre le fichier, qui est dans vos téléchargements) :' }),
       h('div', { 'class': 'ligne' }, [
         lien('Outlook (Office 365)', 'https://outlook.office.com/mail/deeplink/compose?to=' + e(a) + '&subject=' + e(sujet) + '&body=' + e(corps), true),
         lien('Gmail', 'https://mail.google.com/mail/?view=cm&fs=1&to=' + e(a) + '&su=' + e(sujet) + '&body=' + e(corps)),
@@ -1534,7 +1541,7 @@
       var nom = nomFichier(sc.titre) + '.zip';
       var sujet = 'SimFP VR · Proposition pour la bibliothèque 360° : ' + sc.titre;
       var corps = 'Bonjour,\n\nJe propose le scénario 360° « ' + sc.titre + ' » pour la bibliothèque partagée de SimFP VR.\n\nLe fichier « ' + nom + ' » (' + taille(blob.size) + ') vient d’être téléchargé : il est joint à ce courriel.\n\nMerci !';
-      choisirCourriel(sujet, corps, nom, blob.size);
+      choisirCourriel(sujet, corps, nom, blob.size, new File([blob], nom, { type: 'application/zip' }));
     });
   }
 
