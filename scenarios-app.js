@@ -1521,9 +1521,9 @@
       octets > 20 * 1048576 ? h('p', { 'class': 'avert', text: '⚠ Le fichier est trop lourd pour un courriel : déposez-le dans OneDrive ou Google Drive et mettez le lien dans le message.' }) : null,
       peutPartager(fichier) ? h('div', { 'class': 'card' }, [
         h('button', { type: 'button', 'class': 'primary', text: '📎 Envoyer avec le fichier joint (Mail, Outlook…)', onclick: function () {
-          navigator.share({ files: [fichier], title: sujet, text: corps.replace(/\n\nLe fichier[^\n]*\n/, '\n\n') }).then(function () { fermerFenetre(); message('Envoyé au partage.'); }, function (err) { if (err && err.name !== 'AbortError') message('Le partage n’a pas fonctionné : utilisez un des choix plus bas.'); });
+          navigator.share({ files: [fichier] }).then(function () { fermerFenetre(); message('Envoyé au partage.'); }, function (err) { if (err && err.name !== 'AbortError') message('Le partage n’a pas fonctionné : utilisez un des choix plus bas.'); });
         } }),
-        h('p', { 'class': 'muted small', style: 'margin:6px 0 0', text: 'Ouvre le menu Partager de l’ordinateur : choisissez Mail (ou Outlook), le fichier est déjà joint. Écrivez l’adresse ci-dessus comme destinataire.' })
+        h('p', { 'class': 'muted small', style: 'margin:6px 0 0', text: 'Ouvre le menu Partager de l’ordinateur : choisissez Mail (ou Outlook), le fichier est déjà joint. Écrivez l’adresse ci-dessus comme destinataire et un mot pour présenter le scénario.' })
       ]) : null,
       h('p', { 'class': 'muted small', text: 'Ou ouvrir un message déjà rempli (il reste à joindre le fichier, qui est dans vos téléchargements) :' }),
       h('div', { 'class': 'ligne' }, [
