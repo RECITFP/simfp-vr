@@ -68,6 +68,18 @@
       #fenetre .rangee .infos { min-width: 220px; flex: 1; }
       #fenetre .pied { margin-top: 14px; flex-wrap: wrap; }
       #fenetre .espace { flex: 1; }
+      #scenarios { width: 250px; border-right: 1px solid var(--bord); background: #111a21; }
+      #scenarios .scenario { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; }
+      #scenarios .scenario strong { font-size: 14px; }
+      #scenarios .petit { font-size: 12px; line-height: 1.4; margin-top: 12px; }
+      #scenarios a { color: #9fc7ff; }
+      #gauche { width: 260px; }
+      #droite { width: 300px; }
+      .lecture-seul { display: none; }
+      body[data-lecture] .edition, body[data-lecture] aside { display: none !important; }
+      body[data-lecture] .lecture-seul { display: inline-block; }
+      #titre-lecture { font-weight: 600; }
+      @media (max-width: 1250px) { #scenarios { width: 210px; } #gauche { width: 220px; } #droite { width: 250px; } }
       #credit { font-size: 12px; color: var(--doux); padding: 4px 12px; border-top: 1px solid var(--bord); background: var(--carte); }
       #credit a { color: #9fc7ff; }
       #video-cache { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -77,19 +89,23 @@
   </head>
   <body data-mode="edit">
     <header id="barre">
-      <a id="retour" href="./" title="Retour à l’éditeur de simulation VR">← Simulation VR</a>
+      <a id="retour" class="edition" href="./" title="Retour à l’éditeur de simulation VR">← Simulation VR</a>
       <strong>SimFP VR · Scénarios 360°</strong>
-      <input id="titre" type="text" aria-label="Titre du scénario" />
+      <input id="titre" class="edition" type="text" aria-label="Titre du scénario" />
+      <span id="titre-lecture" class="lecture-seul"></span>
       <span class="espace"></span>
-      <button id="b-mes" type="button">📂 Mes scénarios</button>
-      <button id="b-biblio" type="button">📚 Bibliothèque</button>
-      <button id="b-nouveau" type="button">+ Nouveau</button>
-      <button id="b-export" type="button" title="Exporter le scénario ouvert, avec ses photos et vidéos">Exporter (.zip)</button>
-      <button id="b-jouer" class="principal" type="button">▶ Jouer</button>
-      <button id="b-editer" type="button" hidden>✎ Retour à l’édition</button>
+      <button id="b-nouveau" class="edition" type="button">+ Nouveau</button>
+      <button id="b-importer" class="edition" type="button" title="Ajouter un scénario reçu d’un collègue (.zip) à vos scénarios">Importer</button>
+      <button id="b-export" class="edition" type="button" title="Exporter le scénario ouvert, avec ses photos et vidéos">Exporter (.zip)</button>
+      <button id="b-jouer" class="principal edition" type="button" title="Essayer le scénario ici, avec le bouton de retour à l’édition">▶ Jouer</button>
+      <button id="b-editer" class="edition" type="button" hidden>✎ Retour à l’édition</button>
+      <button id="b-web" class="edition" type="button" title="Ouvrir le scénario en mode élève, dans un nouvel onglet, sans les outils d’édition">🌐 Ouvrir sur une page Web</button>
+      <button id="b-recommencer" class="lecture-seul" type="button">↺ Recommencer</button>
+      <button id="b-ouvrir-eleve" class="lecture-seul" type="button" onclick="document.getElementById('f-ouvrir').click()">Ouvrir un scénario (.zip)</button>
       <input id="f-ouvrir" type="file" accept=".zip" hidden />
     </header>
     <main id="zone">
+      <aside id="scenarios" aria-label="Scénarios"></aside>
       <aside id="gauche" aria-label="Scènes"></aside>
       <section id="centre">
         <div id="outils" role="toolbar" aria-label="Ajouter un point interactif"></div>
@@ -107,7 +123,7 @@
       </section>
       <aside id="droite" aria-label="Propriétés"></aside>
     </main>
-    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Vos scénarios sont enregistrés dans ce navigateur (« Mes scénarios ») ; exportez-les pour les garder ou les partager.</div>
+    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Les scénarios sont enregistrés dans ce navigateur ; exportez-les pour les garder ou les partager.</div>
     <video id="video-cache" playsinline webkit-playsinline loop crossorigin="anonymous"></video>
     <div id="dialogue" role="dialog" aria-modal="true" hidden></div>
     <div id="toast" role="status" hidden></div>

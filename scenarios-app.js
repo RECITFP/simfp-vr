@@ -6,6 +6,12 @@
   var COULEURS = { navigation: '#4aa3ff', objet: '#ffd166', info: '#ff9f6b', question: '#c792ea' };
   var NOMS_OUTILS = { navigation: '➜ Passage', objet: '★ Objet à trouver', info: 'ℹ Information', question: '? Question' };
 
+  var PROGRAMMES = ['Santé, assistance et soins infirmiers (DEP 5325)', 'Assistance à la personne en établissement et à domicile (DEP 5358)', 'Vente-conseil (DEP 5321)', 'Assistance dentaire (DEP 5144)', 'Mécanique automobile (DEP 5298)', 'Autre programme'];
+  var PARAMS = new URLSearchParams(location.search);
+  var LECTURE = PARAMS.has('jouer'); // page élève : aucun outil d'édition, rien n'est modifié
+  function programmeDe(sc) { return sc.programme || 'Autre programme'; }
+  var filtre = (function () { try { return localStorage.getItem('simfp.programme') || PROGRAMMES[0]; } catch (e) { return PROGRAMMES[0]; } })();
+  function choisirFiltre(p) { filtre = p; try { localStorage.setItem('simfp.programme', p); } catch (e) { /* stockage indisponible */ } }
   var etat = { sc: C.nouveauScenario(), sceneId: null, pointId: null, outil: null, mode: 'edit', session: null, glisse: false, cleSupport: null };
   var medias = {}; // id -> { blob, url }
 
@@ -36,6 +42,7 @@
   function entreeCourante() { return mes.liste.filter(function (e) { return e.id === mes.courant; })[0] || null; }
   var minuterie = null, avertiPlein = false;
   function ecrireListe() {
+    if (LECTURE) return;
     try { localStorage.setItem(CLE_LISTE, JSON.stringify(mes)); avertiPlein = false; }
     catch (e) { if (!avertiPlein) { avertiPlein = true; message('Le stockage du navigateur est plein : exportez vos scénarios.'); } }
   }
@@ -332,8 +339,8 @@
     lignes.push('Parcours : ' + r.parcours.join(' → '));
     dialogue('Scénario terminé', lignes.join('\n'), [
       { texte: 'Recommencer', action: function () { etat.session = C.creerSession(etat.sc); apresDeplacement(); } },
-      { texte: 'Retour à l’édition', action: editer }
-    ]);
+      LECTURE ? null : { texte: 'Retour à l’édition', action: editer }
+    ].filter(Boolean));
   }
   function majHUD() {
     var hud = $('#hud');
@@ -411,12 +418,109 @@
 
   /* ---------- Panneaux d'édition ---------- */
   function rafraichir() {
+    rendreScenarios();
     rendreOutils();
     rendreGauche();
     rendreDroite();
     majHUD();
     afficherScene();
   }
+  /* Colonne de gauche, comme dans SimFP VR : programme (DEP) puis les scénarios de ce programme. */
+  function rendreScenarios() {
+    var c = $('#scenarios');
+    if (!c || LECTURE) return;
+    vider(c);
+    c.appendChild(h('h2', { text: 'Scénarios 360°' }));
+    var programmes = PROGRAMMES.slice();
+    mes.liste.forEach(function (e) { var p = programmeDe(e.sc); if (programmes.indexOf(p) < 0) programmes.splice(programmes.length - 1, 0, p); });
+    var sel = h('select', { 'aria-label': 'Programme (DEP)', onchange: function (ev) {
+      choisirFiltre(ev.target.value);
+      var premier = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
+      if (premier) ouvrirScenario(premier.id); else rendreScenarios();
+    } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
+    sel.value = filtre;
+    c.appendChild(h('label', { text: 'Programme (DEP)' }));
+    c.appendChild(sel);
+    var ul = h('ul', { 'class': 'liste-scenes', style: 'margin-top:10px' });
+    mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; }).forEach(function (e) {
+      ul.appendChild(h('li', {}, [h('button', { type: 'button', 'class': 'scenario' + (e.id === mes.courant ? ' courante' : ''), onclick: function () { ouvrirScenario(e.id); } }, [
+        h('strong', { text: e.sc.titre || 'Sans titre' }),
+        h('span', { 'class': 'doux', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · ' + dateCourte(e.modifie) })
+      ])]));
+    });
+    c.appendChild(ul);
+    if (!ul.firstChild) c.appendChild(h('p', { 'class': 'doux', text: 'Aucun scénario dans ce programme. Créez-en un, importez un fichier ou copiez-en un de la bibliothèque.' }));
+    c.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:10px; flex-wrap:wrap' }, [
+      h('button', { type: 'button', 'class': 'principal', text: '+ Nouveau', onclick: nouveau }),
+      h('button', { type: 'button', text: 'Importer', onclick: function () { $('#f-ouvrir').click(); } }),
+      h('button', { type: 'button', text: '📚 Bibliothèque', onclick: afficherBibliotheque })
+    ]));
+    var e = entreeCourante();
+    if (e) {
+      var ps = h('select', { 'aria-label': 'Programme de ce scénario', onchange: function (ev) {
+        e.sc.programme = ev.target.value === 'Autre programme' ? '' : ev.target.value;
+        choisirFiltre(programmeDe(e.sc)); sauver(); rafraichir();
+      } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
+      ps.value = programmeDe(e.sc);
+      c.appendChild(h('div', { 'class': 'carte' }, [
+        h('label', { text: 'Programme du scénario ouvert', style: 'margin-top:0' }), ps,
+        h('div', { 'class': 'ligne', style: 'margin-top:8px; flex-wrap:wrap' }, [
+          h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); fermerFenetre(); } }),
+          h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { supprimer(e); fermerFenetre(); } })
+        ])
+      ]));
+    }
+    c.appendChild(h('p', { 'class': 'doux petit' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
+      h('a', { href: '#', text: 'Tout gérer ou tout exporter…', onclick: function (ev) { ev.preventDefault(); afficherMes(); } })]));
+  }
+
+  /* Page élève : le scénario ouvert, dans un nouvel onglet, sans outils d'édition. */
+  function ouvrirPageWeb() {
+    var pbs = C.valider(etat.sc);
+    if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, true); return; }
+    ecrireListe();
+    window.open('./scenarios.html?jouer=' + encodeURIComponent(mes.courant), '_blank', 'noopener');
+  }
+  function lienEleves(fichier) { return location.href.split(/[?#]/)[0] + '?jouer=' + encodeURIComponent('biblio:' + fichier); }
+  /* Lecture seule : l'archive est chargée en mémoire, rien n'est enregistré dans le navigateur. */
+  function chargerEnMemoire(oct) {
+    var entrees = C.zipLire(oct);
+    var json = entrees.filter(function (e) { return e.nom === 'scenario.json'; })[0];
+    if (!json) throw new Error('Ce fichier ne contient pas de scénario 360°.');
+    var sc = C.normaliser(JSON.parse(C.versTexte(json.donnees)));
+    sc.scenes.forEach(function (s) {
+      if (!s.media) return;
+      var e = entrees.filter(function (x) { return x.nom.indexOf('media/' + s.media.id + '.') === 0; })[0];
+      if (e) { var b = new Blob([e.donnees], { type: s.media.mime || '' }); medias[s.media.id] = { blob: b, url: URL.createObjectURL(b) }; }
+      else s.media = null;
+    });
+    return sc;
+  }
+  function lancerLecture(sc) {
+    etat.sc = sc;
+    document.title = sc.titre + ' · SimFP VR';
+    $('#titre-lecture').textContent = sc.titre;
+    var pbs = C.valider(sc).filter(function (x) { return x.niveau === 'erreur'; });
+    if (pbs.length) { dialogue('Scénario incomplet', 'Ce scénario ne peut pas être joué :\n' + pbs.map(function (x) { return '• ' + x.message; }).join('\n'), [{ texte: 'Fermer' }]); return; }
+    jouer();
+  }
+  function demarrerLecture() {
+    var v = PARAMS.get('jouer') || '';
+    var echec = function (msg) { dialogue('Impossible d’ouvrir le scénario', msg + '\n\nVous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.', [{ texte: 'Ouvrir un fichier', action: function () { $('#f-ouvrir').click(); } }]); };
+    if (v.indexOf('biblio:') === 0) {
+      fetch('./bibliotheque-360/' + encodeURIComponent(v.slice(7))).then(function (r) { if (!r.ok) throw new Error('Ce scénario n’est plus dans la bibliothèque.'); return r.arrayBuffer(); })
+        .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });
+    } else if (v) {
+      chargerListe();
+      var e = mes.liste.filter(function (x) { return x.id === v; })[0];
+      if (!e) { echec('Ce scénario n’est pas enregistré dans ce navigateur.'); return; }
+      bdTout().then(function (lignes) {
+        (lignes || []).forEach(function (l) { medias[l.id] = { blob: l.blob, url: URL.createObjectURL(l.blob) }; });
+        lancerLecture(e.sc);
+      });
+    } else echec('Aucun scénario indiqué.');
+  }
+
   function rendreOutils() {
     var o = $('#outils'), a = $('#astuce');
     vider(o);
@@ -630,7 +734,7 @@
       var retour = C.nouveauPoint('navigation', 0, 0); retour.libelle = 'Retour à la chambre'; retour.cible = B.id;
       var rappel = C.nouveauPoint('info', 50, 0); rappel.libelle = 'Rappel'; rappel.texte = 'On se présente et on se lave les mains avant tout geste.';
       R.points.push(retour, rappel);
-      ajouterEntree({ version: 1, titre: 'Exemple : entrer dans la chambre', depart: A.id, scenes: [A, B, R, F] });
+      ajouterEntree({ version: 1, titre: 'Exemple : entrer dans la chambre', programme: PROGRAMMES[0], depart: A.id, scenes: [A, B, R, F] });
       message('Exemple ajouté à « Mes scénarios ».');
     });
   }
@@ -725,6 +829,7 @@
     if (etat.mode === 'play') editer();
     mes.courant = e.id;
     etat.sc = e.sc;
+    if (!LECTURE) choisirFiltre(programmeDe(e.sc));
     etat.sceneId = C.trouverScene(e.sc, e.sc.depart) ? e.sc.depart : (e.sc.scenes[0] ? e.sc.scenes[0].id : null);
     etat.pointId = null; etat.outil = null; etat.cleSupport = null;
     $('#titre').value = e.sc.titre;
@@ -732,7 +837,7 @@
     majBoutonMes();
   }
   function nouveau() {
-    ajouterEntree(C.nouveauScenario());
+    ajouterEntree(C.nouveauScenario(filtre === 'Autre programme' ? '' : filtre));
     fermerFenetre();
   }
   function dupliquer(e) {
@@ -746,12 +851,12 @@
     mes.liste = mes.liste.filter(function (x) { return x.id !== e.id; });
     mediasInutilises();
     if (mes.courant === e.id) {
-      if (mes.liste.length) ouvrirScenario(plusRecente().id); else ajouterEntree(C.nouveauScenario());
+      if (mes.liste.length) ouvrirScenario(plusRecente().id); else ajouterEntree(C.nouveauScenario(filtre === 'Autre programme' ? '' : filtre));
     } else ecrireListe();
     majBoutonMes();
     afficherMes();
   }
-  function majBoutonMes() { var b = $('#b-mes'); if (b) b.textContent = '📂 Mes scénarios (' + mes.liste.length + ')'; }
+  function majBoutonMes() { rendreScenarios(); }
   function dateCourte(t) {
     try { return new Date(t).toLocaleString('fr-CA', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; }
   }
@@ -796,12 +901,18 @@
   function afficherBibliotheque() {
     fenetre('Bibliothèque partagée', [h('p', { 'class': 'doux', text: 'Chargement…' })], [h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
     fetch('./bibliotheque-360/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (liste) {
+      liste.sort(function (a, b) { return ((a.programme || 'Autre programme') === filtre ? 0 : 1) - ((b.programme || 'Autre programme') === filtre ? 0 : 1) || String(a.titre).localeCompare(b.titre, 'fr'); });
       var cartes = liste.map(function (x) {
         return h('div', { 'class': 'carte rangee' }, [
           h('div', { 'class': 'infos' }, [
             h('strong', { text: x.titre }),
-            h('div', { 'class': 'doux', text: x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) })
+            h('div', { 'class': 'doux', text: (x.programme || 'Autre programme') + ' · ' + x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) })
           ]),
+          h('button', { type: 'button', text: '🔗 Lien pour les élèves', title: 'Copier l’adresse à donner aux élèves : le scénario s’ouvre directement en mode élève, sur n’importe quel appareil', onclick: function () {
+            var url = lienEleves(x.fichier);
+            (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { message('Lien copié : collez-le dans Teams, Moodle ou un courriel.'); })
+              .catch(function () { window.prompt('Lien à donner aux élèves :', url); });
+          } }),
           h('button', { type: 'button', 'class': 'principal', text: 'Copier dans mes scénarios', onclick: function (ev) {
             var b = ev.target; b.disabled = true; b.textContent = 'Téléchargement…';
             fetch('./bibliotheque-360/' + encodeURIComponent(x.fichier)).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable dans la bibliothèque.'); return r.arrayBuffer(); })
@@ -812,7 +923,7 @@
         ]);
       });
       fenetre('Bibliothèque partagée', [
-        h('p', { 'class': 'doux', text: 'Scénarios 360° partagés entre les enseignants. Copiez-en un pour l’adapter : votre copie est à vous, l’original ne change pas.' })
+        h('p', { 'class': 'doux', text: 'Scénarios 360° partagés entre les enseignants. Copiez-en un pour l’adapter : votre copie est à vous, l’original ne change pas. Le « Lien pour les élèves » ouvre le scénario en mode élève, sur n’importe quel appareil.' })
       ].concat(cartes.length ? cartes : [h('p', { text: 'La bibliothèque est vide pour l’instant. Proposez le premier scénario !' })]), [
         h('button', { type: 'button', text: '📤 Proposer le scénario ouvert', onclick: proposer }),
         h('span', { 'class': 'espace' }),
@@ -837,6 +948,7 @@
   /* ---------- Démarrage ---------- */
   function demarrer() {
     monde = $('#monde'); panneau3d = $('#panneau3d'); video = $('#video-cache');
+    if (LECTURE) document.body.dataset.lecture = '1';
     var scene = $('a-scene');
     scene.addEventListener('enter-vr', function () { $('#gaze').setAttribute('visible', 'true'); });
     scene.addEventListener('exit-vr', function () { $('#gaze').setAttribute('visible', 'false'); vider(panneau3d); });
@@ -845,19 +957,31 @@
     window.addEventListener('pointerdown', function (e) { dx = e.clientX; dy = e.clientY; etat.glisse = false; }, true);
     window.addEventListener('pointerup', function (e) { etat.glisse = Math.abs(e.clientX - dx) + Math.abs(e.clientY - dy) > 6; }, true);
     $('#titre').addEventListener('change', function (e) { etat.sc.titre = e.target.value || 'Mon scénario'; sauver(); });
-    $('#b-mes').addEventListener('click', afficherMes);
-    $('#b-biblio').addEventListener('click', afficherBibliotheque);
+    $('#b-importer').addEventListener('click', function () { $('#f-ouvrir').click(); });
     $('#b-nouveau').addEventListener('click', nouveau);
     $('#b-jouer').addEventListener('click', jouer);
     $('#b-editer').addEventListener('click', editer);
     $('#b-export').addEventListener('click', exporter);
-    $('#f-ouvrir').addEventListener('change', function (e) { importer(e.target.files[0]); e.target.value = ''; });
+    $('#b-web').addEventListener('click', ouvrirPageWeb);
+    $('#b-recommencer').addEventListener('click', function () { if (etat.session) { etat.session = C.creerSession(etat.sc); apresDeplacement(); } });
+    $('#f-ouvrir').addEventListener('change', function (e) {
+      var f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      if (LECTURE) f.arrayBuffer().then(function (buf) { fermerDialogue(); lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { message(err.message); });
+      else importer(f);
+    });
     $('#fenetre').addEventListener('click', function (e) { if (e.target.id === 'fenetre') fermerFenetre(); });
 
+    if (LECTURE) { demarrerLecture(); return; }
     chargerListe();
     bdTout().then(function (lignes) {
       (lignes || []).forEach(function (l) { medias[l.id] = { blob: l.blob, url: URL.createObjectURL(l.blob) }; });
-      if (mes.liste.length) ouvrirScenario(mes.courant); else ajouterEntree(C.nouveauScenario());
+      var dansFiltre = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
+      var courant = entreeCourante();
+      if (courant && programmeDe(courant.sc) === filtre) ouvrirScenario(courant.id);
+      else if (dansFiltre) ouvrirScenario(dansFiltre.id);
+      else if (courant) ouvrirScenario(courant.id);
+      else ajouterEntree(C.nouveauScenario(filtre === 'Autre programme' ? '' : filtre));
       mediasInutilises();
     });
   }
