@@ -154,7 +154,7 @@
   }
   function mediasInutilises() {
     var utilises = {};
-    mes.liste.forEach(function (e) { e.sc.scenes.forEach(function (s) { if (s.media) utilises[s.media.id] = true; }); });
+    mes.liste.forEach(function (e) { C.porteursMedias(e.sc).forEach(function (x) { utilises[x[0][x[1]].id] = true; }); });
     Object.keys(medias).forEach(function (id) { if (!utilises[id]) retirerMedia(id); });
   }
 
@@ -315,6 +315,27 @@
   }
 
   /* ---------- Jeu ---------- */
+  /* ---------- Son : narration de scène et son des points ---------- */
+  var sonScene = new Audio(), sonPoint = new Audio();
+  sonScene.preload = sonPoint.preload = 'auto';
+  function arreterSons() { [sonScene, sonPoint].forEach(function (a) { a.pause(); a.removeAttribute('src'); a.load(); }); }
+  function jouerSon(a, ref, boucle) {
+    var m = ref && medias[ref.id];
+    if (!m) return Promise.resolve(false);
+    a.pause(); a.src = m.url; a.loop = !!boucle; a.currentTime = 0;
+    return a.play().then(function () { return true; }, function () { return false; });
+  }
+  function sonDeScene() {
+    var s = sceneActive();
+    sonPoint.pause();
+    if (!s || !s.audio) { sonScene.pause(); return; }
+    jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); });
+  }
+  function sonDePoint(p) {
+    if (!p.audio) return;
+    if (!sonScene.loop) sonScene.pause(); // une narration s'interrompt, une ambiance continue
+    jouerSon(sonPoint, p.audio, false);
+  }
   function jouer() {
     var pbs = C.valider(etat.sc);
     var erreurs = pbs.filter(function (x) { return x.niveau === 'erreur'; });
@@ -327,9 +348,11 @@
     etat.cleSupport = null;
     document.body.dataset.mode = 'play';
     rafraichir();
+    sonDeScene();
   }
   function editer() {
     fermerDialogue();
+    arreterSons();
     etat.mode = 'edit';
     etat.session = null;
     etat.cleSupport = null;
@@ -339,15 +362,18 @@
     rafraichir();
   }
   function apresDeplacement() {
+    var change = etat.sceneId !== etat.session.sceneId || etat.session.visitees.length <= 1;
     etat.sceneId = etat.session.sceneId;
     etat.cleSupport = null;
     afficherScene();
     majHUD();
+    if (change || etat.session.recommence) { etat.session.recommence = false; sonDeScene(); }
     if (etat.session.termine) montrerResultat();
   }
   function clicPointJeu(id) {
     var s = sceneActive(), p = s && C.trouverPoint(s, id);
     if (!p || !etat.session || etat.session.termine) return;
+    if (!C.estVerrouille(etat.sc, etat.session, p)) sonDePoint(p);
     if (p.type === 'navigation') {
       var r = C.naviguer(etat.sc, etat.session, p.id);
       if (!r.ok) message(r.message); else apresDeplacement();
@@ -395,6 +421,9 @@
     hud.appendChild(h('strong', { text: s.nom }));
     var req = s.points.filter(function (p) { return p.type === 'objet' && p.requis !== false; });
     if (req.length) hud.appendChild(h('span', { text: 'Objets : ' + (req.length - C.objetsManquants(s, etat.session).length) + ' / ' + req.length }));
+    if (s.audio && medias[s.audio.id]) {
+      hud.appendChild(h('button', { type: 'button', text: sonScene.paused ? '🔊 Écouter' : '🔊 Réécouter', title: s.audioBoucle ? 'Son d’ambiance' : 'Narration de la scène', onclick: function () { jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); }); } }));
+    }
     if (C.TYPES_MEDIA[s.mediaType].video) {
       hud.appendChild(h('button', { type: 'button', text: '⏯ Vidéo', onclick: function () {
         video.muted = false;
@@ -663,6 +692,55 @@
     sel.value = selection || '';
     return sel;
   }
+  /* Choisir, enregistrer au micro, écouter ou retirer un son. */
+  var enreg = null; // enregistrement au micro en cours
+  function arreterEnregistrement() { if (enreg && enreg.rec.state !== 'inactive') enreg.rec.stop(); }
+  function poserSon(obj, cle, blob, nom) {
+    var ancien = obj[cle], id = 'a' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+    return enregistrerMedia(id, blob).then(function () {
+      obj[cle] = { id: id, nom: nom, mime: blob.type || '' };
+      if (ancien) mediasInutilises();
+      sauver(); rafraichir();
+    });
+  }
+  function widgetSon(obj, cle, libelle) {
+    var m = obj[cle], dispo = m && medias[m.id];
+    var enCours = enreg && enreg.obj === obj && enreg.cle === cle;
+    var boite = h('div', { 'class': 'son' });
+    boite.appendChild(h('label', { text: libelle }));
+    boite.appendChild(h('div', { 'class': 'muted small nom-son', text: enCours ? '● Enregistrement en cours… parlez maintenant' : (m ? '🔊 ' + m.nom + (dispo ? '' : ' (fichier manquant)') : 'Aucun son') }));
+    var boutons = [];
+    if (enCours) boutons.push(h('button', { type: 'button', 'class': 'primary', text: '⏹ Arrêter', onclick: arreterEnregistrement }));
+    else {
+      boutons.push(h('button', { type: 'button', text: m ? 'Remplacer…' : 'Fichier…', title: 'Choisir un fichier audio (MP3, M4A, WAV…)', onclick: function () { cibleSon = { obj: obj, cle: cle }; $('#f-audio').click(); } }));
+      if (window.MediaRecorder && navigator.mediaDevices) boutons.push(h('button', { type: 'button', text: '🎙 Enregistrer', title: 'Enregistrer votre voix avec le micro', onclick: function () { enregistrerMicro(obj, cle); } }));
+      if (dispo) boutons.push(h('button', { type: 'button', text: '▶', title: 'Écouter', onclick: function () { jouerSon(sonPoint, m, false); } }));
+      if (m) boutons.push(h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Retirer le son', onclick: function () { obj[cle] = null; mediasInutilises(); sauver(); rafraichir(); } }));
+    }
+    boite.appendChild(h('div', { 'class': 'ligne' }, boutons));
+    return boite;
+  }
+  var cibleSon = null;
+  function enregistrerMicro(obj, cle) {
+    arreterEnregistrement();
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (flux) {
+      var types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+      var type = types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
+      var rec = new MediaRecorder(flux, type ? { mimeType: type } : undefined), morceaux = [];
+      enreg = { rec: rec, obj: obj, cle: cle };
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
+      rec.onstop = function () {
+        flux.getTracks().forEach(function (t) { t.stop(); });
+        enreg = null;
+        var mime = (rec.mimeType || type || 'audio/webm').split(';')[0];
+        var blob = new Blob(morceaux, { type: mime });
+        if (!blob.size) { rafraichir(); return; }
+        poserSon(obj, cle, blob, 'enregistrement.' + (mime.indexOf('mp4') >= 0 ? 'm4a' : 'webm')).then(function () { message('Son enregistré.'); });
+      };
+      rec.start();
+      rafraichir();
+    }).catch(function () { message('Le micro n’est pas accessible. Autorisez-le dans le navigateur, ou choisissez un fichier audio.'); });
+  }
   function rendreProprietes() {
     var d = $('#proprietes');
     vider(d);
@@ -684,6 +762,8 @@
     d.appendChild(sel);
     d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.id === etat.sc.depart, onchange: function () { etat.sc.depart = s.id; sauver(); rafraichir(); } }), 'Scène de départ']));
     d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.fin, onchange: function (e) { s.fin = e.target.checked; sauver(); rafraichir(); } }), 'Scène de fin (affiche le résultat)']));
+    d.appendChild(widgetSon(s, 'audio', 'Son à l’arrivée dans la scène'));
+    if (s.audio) d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.audioBoucle, onchange: function (e) { s.audioBoucle = e.target.checked; sauver(); } }), 'Jouer en boucle (son d’ambiance)']));
     d.appendChild(h('h2', { text: 'Points de la scène', style: 'margin-top:16px' }));
     if (!s.points.length) d.appendChild(h('p', { 'class': 'muted small', text: 'Aucun point. Choisissez « Ajouter » au-dessus de l’image, puis cliquez dans l’image.' }));
     s.points.forEach(function (q) {
@@ -742,6 +822,7 @@
       });
       carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
     }
+    carte.appendChild(widgetSon(p, 'audio', 'Son quand l’élève clique sur ce point'));
     carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:14px' }, [
       h('button', { type: 'button', 'class': etat.outil === 'deplacer' ? 'actif' : '', text: 'Déplacer dans l’image', onclick: function () { etat.outil = etat.outil === 'deplacer' ? null : 'deplacer'; rendreOutils(); rendreProprietes(); } }),
       h('button', { type: 'button', 'class': 'danger', text: 'Supprimer le point', onclick: function () { s.points = s.points.filter(function (q) { return q.id !== p.id; }); etat.pointId = null; sauver(); rafraichir(); } })
@@ -775,11 +856,12 @@
     var json = entrees.filter(function (e) { return e.nom === 'scenario.json'; })[0];
     if (!json) throw new Error('Ce fichier ne contient pas de scénario 360°.');
     var sc = C.normaliser(JSON.parse(C.versTexte(json.donnees)));
-    sc.scenes.forEach(function (s) {
-      if (!s.media) return;
-      var e = entrees.filter(function (x) { return x.nom.indexOf('media/' + s.media.id + '.') === 0; })[0];
-      if (e) { var b = new Blob([e.donnees], { type: s.media.mime || '' }); medias[s.media.id] = { blob: b, url: URL.createObjectURL(b) }; }
-      else s.media = null;
+    C.porteursMedias(sc).forEach(function (x) {
+      var m = x[0][x[1]];
+      if (medias[m.id]) return;
+      var e = entrees.filter(function (z) { return z.nom.indexOf('media/' + m.id + '.') === 0; })[0];
+      if (e) { var b = new Blob([e.donnees], { type: m.mime || '' }); medias[m.id] = { blob: b, url: URL.createObjectURL(b) }; }
+      else x[0][x[1]] = null;
     });
     return sc;
   }
@@ -921,9 +1003,9 @@
   function fichiersMedias(scs) {
     var vus = {}, promesses = [], manquants = 0;
     scs.forEach(function (sc) {
-      sc.scenes.forEach(function (s) {
-        var m = s.media;
-        if (!m || vus[m.id]) return;
+      C.porteursMedias(sc).forEach(function (x) {
+        var m = x[0][x[1]];
+        if (vus[m.id]) return;
         vus[m.id] = true;
         if (!medias[m.id]) { manquants++; return; }
         promesses.push(medias[m.id].blob.arrayBuffer().then(function (buf) {
@@ -975,12 +1057,12 @@
     var scs = bruts.map(function (b) { return C.normaliser(b); });
     var attente = [];
     scs.forEach(function (sc) {
-      sc.scenes.forEach(function (s) {
-        if (!s.media) return;
-        if (medias[s.media.id]) return; // déjà présent (même scénario copié deux fois)
-        var e = entrees.filter(function (x) { return x.nom.indexOf('media/' + s.media.id + '.') === 0; })[0];
-        if (e) attente.push(enregistrerMedia(s.media.id, new Blob([e.donnees], { type: s.media.mime || '' })));
-        else s.media = null;
+      C.porteursMedias(sc).forEach(function (x) {
+        var m = x[0][x[1]];
+        if (medias[m.id]) return; // déjà présent (même scénario copié deux fois)
+        var e = entrees.filter(function (z) { return z.nom.indexOf('media/' + m.id + '.') === 0; })[0];
+        if (e) attente.push(enregistrerMedia(m.id, new Blob([e.donnees], { type: m.mime || '' })));
+        else x[0][x[1]] = null;
       });
     });
     return Promise.all(attente).then(function () {
@@ -1161,6 +1243,12 @@
     var recommencer = function () { if (etat.session) { fermerDialogue(); etat.session = C.creerSession(etat.sc); apresDeplacement(); } };
     $('#b-recommencer').addEventListener('click', recommencer);
     $('#b-recommencer-apercu').addEventListener('click', recommencer);
+    $('#f-audio').addEventListener('change', function (e) {
+      var f = e.target.files[0]; e.target.value = '';
+      if (!f || !cibleSon) return;
+      if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|wav|ogg|aac|webm)$/i.test(f.name)) { message('Ce fichier n’est pas un son.'); return; }
+      poserSon(cibleSon.obj, cibleSon.cle, f, f.name).then(function () { message('Son ajouté.'); });
+    });
     $('#f-media').addEventListener('change', function (e) { choisirMedia(sceneActive(), e.target.files[0]); e.target.value = ''; });
     // Glisser-déposer une photo ou une vidéo sur l'image
     var centre = $('#centre');
@@ -1206,7 +1294,7 @@
     });
   }
   // API minimale pour les tests automatisés
-  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, exporterScorm: exporterScorm, scorm: scorm };
+  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, sons: function () { return { scene: !sonScene.paused, boucle: sonScene.loop, point: !sonPoint.paused }; }, exporterScorm: exporterScorm, scorm: scorm };
 
   var sc = document.querySelector('a-scene');
   if (sc.hasLoaded) demarrer(); else sc.addEventListener('loaded', demarrer);

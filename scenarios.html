@@ -67,6 +67,8 @@
       .brand span { color: var(--muted); }
       .logo-recit-haut { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px 6px; margin-right: 4px; }
       .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .son { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+      .son .nom-son { margin: 2px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .bouton-enregistrer { min-width: 13em; white-space: nowrap; }
       .app-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: 6px; }
       .app-switch > * { padding: 7px 12px; color: var(--ink); text-decoration: none; white-space: nowrap; }
@@ -203,6 +205,7 @@
         </div>
         <input id="f-ouvrir" type="file" accept=".zip" hidden />
         <input id="f-media" type="file" accept="image/*,video/*" hidden />
+        <input id="f-audio" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" hidden />
       </header>
       <div class="layout">
         <aside class="sidebar" id="scenarios" aria-label="Scénarios"></aside>

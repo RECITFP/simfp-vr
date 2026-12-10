@@ -30,7 +30,7 @@
     return { version: 1, titre: 'Mon scénario', programme: programme || '', description: '', depart: null, scenes: [] };
   }
   function nouvelleScene(nom) {
-    return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, fin: false, points: [] };
+    return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, audio: null, audioBoucle: false, fin: false, points: [] };
   }
   function nouveauChoix(texte, correct) {
     return { texte: texte, correct: !!correct, cible: null, retro: '' };
@@ -66,6 +66,16 @@
     });
   }
   /* Rend sûr un scénario lu depuis un fichier ou le stockage local. */
+  function refMedia(m) { return m && m.id ? { id: String(m.id), nom: String(m.nom || ''), mime: String(m.mime || '') } : null; }
+  /* Tous les endroits qui pointent vers un fichier (image, vidéo, son) : [objet, clé]. */
+  function porteursMedias(sc) {
+    var r = [];
+    sc.scenes.forEach(function (s) {
+      r.push([s, 'media'], [s, 'audio']);
+      s.points.forEach(function (p) { r.push([p, 'audio']); });
+    });
+    return r.filter(function (x) { return x[0][x[1]]; });
+  }
   function normaliser(brut) {
     if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
     var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), description: String(brut.description || ''), depart: brut.depart || null, scenes: [] };
@@ -73,13 +83,16 @@
       var n = nouvelleScene(String(s.nom || 'Scène'));
       n.id = String(s.id || n.id);
       n.mediaType = TYPES_MEDIA[s.mediaType] ? s.mediaType : 'photo360';
-      n.media = s.media && s.media.id ? { id: String(s.media.id), nom: String(s.media.nom || ''), mime: String(s.media.mime || '') } : null;
+      n.media = refMedia(s.media);
+      n.audio = refMedia(s.audio);
+      n.audioBoucle = !!s.audioBoucle;
       n.fin = !!s.fin;
       (Array.isArray(s.points) ? s.points : []).forEach(function (p) {
         if (!TYPES_POINT[p.type]) return;
         var q = nouveauPoint(p.type, Number(p.yaw) || 0, Number(p.pitch) || 0);
         q.id = String(p.id || q.id);
         q.libelle = String(p.libelle != null ? p.libelle : q.libelle);
+        if (p.audio) q.audio = refMedia(p.audio);
         if (p.type === 'navigation') { q.cible = p.cible || null; q.verrou = !!p.verrou; }
         if (p.type === 'objet') { q.requis = p.requis !== false; q.texte = String(p.texte || ''); }
         if (p.type === 'info') q.texte = String(p.texte || '');
@@ -368,6 +381,7 @@
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
+    refMedia: refMedia, porteursMedias: porteursMedias,
     trouverScene: trouverScene, trouverPoint: trouverPoint, supprimerScene: supprimerScene, normaliser: normaliser,
     valider: valider, accessibles: accessibles,
     creerSession: creerSession, sceneCourante: sceneCourante, objetsManquants: objetsManquants, estVerrouille: estVerrouille,
