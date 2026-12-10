@@ -10,6 +10,47 @@
   var PARAMS = new URLSearchParams(location.search);
   var PAQUET = window.SIMFP_PAQUET360 || null; // ouvert depuis un paquet SCORM (Moodle)
   var LECTURE = PARAMS.has('jouer') || !!PAQUET; // page élève : aucun outil d'édition, rien n'est modifié
+  /* Textes de l'interface élève (le contenu, lui, est traduit par l'enseignant dans le scénario). */
+  var UI = {
+    fr: { objetsHud: 'Objets : {a} / {b}', objets: 'Objets', ecouter: '🔊 Écouter', reecouter: '🔊 Réécouter', video: '⏯ Vidéo', attente: '⏸ Cliquez sur le point pour continuer', tempsRestant: 'Temps restant',
+      manque1: 'Il te manque encore {n} objet dans cette scène.', manqueN: 'Il te manque encore {n} objets dans cette scène.', nullePart: 'Ce passage ne mène nulle part.',
+      trouve: 'Trouvé : {x}', fermer: 'Fermer', question: 'Question', bonne: '✔ Bonne réponse', pasTout: '✘ Pas tout à fait', continuer: 'Continuer', reessayer: 'Réessayer',
+      termine: 'Scénario terminé', tempsEcoule: '⏱ Temps écoulé : le scénario s’est arrêté.', resultat: 'Résultat : {p} % ({g} / {m} points)', moodle: ' · envoyé à Moodle',
+      reussi: '✔ Réussi (seuil : {s} %)', nonReussi: '✘ Non réussi (seuil : {s} %)', critiques: '⚠ Erreurs critiques :', duree: 'Durée : {m} min {s} s',
+      questions: 'Questions réussies : {a} / {b} ({c} réponses au total)', objetsTrouves: 'Objets trouvés : {a} / {b}', parcours: 'Parcours : {x}',
+      envoyer: '📤 Envoyer mon résultat à l’enseignant', recommencer: 'Recommencer', retourEdition: 'Retour à l’édition',
+      telecharge: 'Fichier téléchargé', telechargeTexte: 'Le fichier « {x} » est dans tes téléchargements.\n\nRemets-le à ton enseignant : dépôt Moodle ou Teams, ou courriel.', ok: 'OK',
+      avant: 'Avant de commencer', tonNom: 'Écris ton nom : il paraîtra sur ton résultat.', nomPh: 'Prénom et nom', commencer: 'Commencer', langue: 'Langue',
+      incomplet: 'Scénario incomplet', incompletTexte: 'Ce scénario ne peut pas être joué :', impossible: 'Impossible d’ouvrir le scénario', ouvrirFichierTexte: 'Vous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.',
+      ouvrirFichier: 'Ouvrir un fichier', recommencerHaut: '↺ Recommencer', ouvrirZip: 'Ouvrir un scénario (.zip)' },
+    en: { objetsHud: 'Items: {a} / {b}', objets: 'Items', ecouter: '🔊 Listen', reecouter: '🔊 Listen again', video: '⏯ Video', attente: '⏸ Click the point to continue', tempsRestant: 'Time left',
+      manque1: 'You still need to find {n} item in this scene.', manqueN: 'You still need to find {n} items in this scene.', nullePart: 'This passage leads nowhere.',
+      trouve: 'Found: {x}', fermer: 'Close', question: 'Question', bonne: '✔ Correct', pasTout: '✘ Not quite', continuer: 'Continue', reessayer: 'Try again',
+      termine: 'Scenario complete', tempsEcoule: '⏱ Time is up: the scenario has ended.', resultat: 'Result: {p}% ({g} / {m} points)', moodle: ' · sent to Moodle',
+      reussi: '✔ Passed (pass mark: {s}%)', nonReussi: '✘ Not passed (pass mark: {s}%)', critiques: '⚠ Critical errors:', duree: 'Time: {m} min {s} s',
+      questions: 'Questions answered correctly: {a} / {b} ({c} answers in total)', objetsTrouves: 'Items found: {a} / {b}', parcours: 'Path: {x}',
+      envoyer: '📤 Send my result to the teacher', recommencer: 'Start over', retourEdition: 'Back to editing',
+      telecharge: 'File downloaded', telechargeTexte: 'The file “{x}” is in your downloads.\n\nGive it to your teacher: Moodle or Teams assignment, or email.', ok: 'OK',
+      avant: 'Before you start', tonNom: 'Type your name: it will appear on your result.', nomPh: 'First and last name', commencer: 'Start', langue: 'Language',
+      incomplet: 'Incomplete scenario', incompletTexte: 'This scenario cannot be played:', impossible: 'Cannot open the scenario', ouvrirFichierTexte: 'You can open a scenario file (.zip) from your teacher.',
+      ouvrirFichier: 'Open a file', recommencerHaut: '↺ Start over', ouvrirZip: 'Open a scenario (.zip)' },
+    es: { objetsHud: 'Objetos: {a} / {b}', objets: 'Objetos', ecouter: '🔊 Escuchar', reecouter: '🔊 Escuchar de nuevo', video: '⏯ Video', attente: '⏸ Haz clic en el punto para continuar', tempsRestant: 'Tiempo restante',
+      manque1: 'Todavía te falta {n} objeto en esta escena.', manqueN: 'Todavía te faltan {n} objetos en esta escena.', nullePart: 'Este pasaje no lleva a ninguna parte.',
+      trouve: 'Encontrado: {x}', fermer: 'Cerrar', question: 'Pregunta', bonne: '✔ Respuesta correcta', pasTout: '✘ No del todo', continuer: 'Continuar', reessayer: 'Intentar de nuevo',
+      termine: 'Escenario terminado', tempsEcoule: '⏱ Se acabó el tiempo: el escenario se detuvo.', resultat: 'Resultado: {p} % ({g} / {m} puntos)', moodle: ' · enviado a Moodle',
+      reussi: '✔ Aprobado (mínimo: {s} %)', nonReussi: '✘ No aprobado (mínimo: {s} %)', critiques: '⚠ Errores críticos:', duree: 'Duración: {m} min {s} s',
+      questions: 'Preguntas acertadas: {a} / {b} ({c} respuestas en total)', objetsTrouves: 'Objetos encontrados: {a} / {b}', parcours: 'Recorrido: {x}',
+      envoyer: '📤 Enviar mi resultado al docente', recommencer: 'Volver a empezar', retourEdition: 'Volver a la edición',
+      telecharge: 'Archivo descargado', telechargeTexte: 'El archivo «{x}» está en tus descargas.\n\nEntrégaselo a tu docente: tarea en Moodle o Teams, o correo electrónico.', ok: 'OK',
+      avant: 'Antes de empezar', tonNom: 'Escribe tu nombre: aparecerá en tu resultado.', nomPh: 'Nombre y apellido', commencer: 'Empezar', langue: 'Idioma',
+      incomplet: 'Escenario incompleto', incompletTexte: 'Este escenario no se puede jugar:', impossible: 'No se puede abrir el escenario', ouvrirFichierTexte: 'Puedes abrir un archivo de escenario (.zip) de tu docente.',
+      ouvrirFichier: 'Abrir un archivo', recommencerHaut: '↺ Volver a empezar', ouvrirZip: 'Abrir un escenario (.zip)' }
+  };
+  var langueEleve = 'fr';
+  /* Langue du jeu : celle de l'élève (page élève) ou la langue de saisie (prévisualisation de l'enseignant). */
+  function L() { return LECTURE ? langueEleve : (etat.langueSaisie || 'fr'); }
+  function t(cle, v) { var x = (UI[L()] || UI.fr)[cle] || UI.fr[cle] || cle; return x.replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] != null ? v[k] : m; }); }
+  function X(obj, champ) { return C.tx(obj, champ, L()); }
   /* SCORM 1.2 : dans Moodle, nom de l'élève et note envoyée au carnet. Hors Moodle, rien ne se passe. */
   var scorm = (function () {
     var api = null, ouvert = false, fini = false, debut = Date.now();
@@ -348,7 +389,7 @@
     if (p.type === 'question') e.appendChild(h('a-text', { value: '?', align: 'center', color: '#1a0f26', width: '1.2', position: '0 0 0.02' }));
     if (p.type === 'info') e.appendChild(h('a-text', { value: 'i', align: 'center', color: '#2a1608', width: '1.2', position: '0 0 0.02' }));
     var montrerLibelle = p.libelle && (p.type !== 'objet' || !jeu);
-    if (montrerLibelle) e.appendChild(h('a-text', { value: p.libelle, align: 'center', color: '#ffffff', width: '2.2', position: '0 -0.42 0', 'wrap-count': '24' }));
+    if (montrerLibelle) e.appendChild(h('a-text', { value: X(p, 'libelle'), align: 'center', color: '#ffffff', width: '2.2', position: '0 -0.42 0', 'wrap-count': '24' }));
     if (!jeu && p.id === etat.pointId) e.appendChild(h('a-ring', { 'radius-inner': '0.3', 'radius-outer': '0.34', color: '#ffffff', material: 'shader: flat', position: '0 0 -0.01' }));
     e.addEventListener('click', function () { clicPoint(p.id); });
     return e;
@@ -462,27 +503,27 @@
     (etat.session.cliques = etat.session.cliques || {})[p.id] = true;
     if (p.type === 'navigation') {
       var r = C.naviguer(etat.sc, etat.session, p.id);
-      if (!r.ok) message(r.message); else apresDeplacement();
+      if (!r.ok) message(r.code === 'manque' ? t(r.n > 1 ? 'manqueN' : 'manque1', { n: r.n }) : t('nullePart')); else apresDeplacement();
     } else if (p.type === 'objet') {
       C.ramasser(etat.sc, etat.session, p.id);
       afficherScene();
       majHUD();
-      message(p.texte || 'Trouvé : ' + p.libelle);
+      message(X(p, 'texte') || t('trouve', { x: X(p, 'libelle') }));
     } else if (p.type === 'info') {
-      dialogue(p.libelle, p.texte, [{ texte: 'Fermer' }]);
+      dialogue(X(p, 'libelle'), X(p, 'texte'), [{ texte: t('fermer') }]);
     } else if (p.type === 'question') {
       poserQuestion(p);
     }
   }
   function poserQuestion(p) {
-    dialogue(p.libelle || 'Question', p.texte, p.choix.map(function (c, i) {
-      return { texte: c.texte, action: function () { retourQuestion(C.repondre(etat.sc, etat.session, p.id, i)); } };
+    dialogue(X(p, 'libelle') || t('question'), X(p, 'texte'), p.choix.map(function (c, i) {
+      return { texte: X(c, 'texte'), action: function () { var r = C.repondre(etat.sc, etat.session, p.id, i); if (r) r.retroTraduit = X(c, 'retro'); retourQuestion(r); } };
     }));
   }
   function retourQuestion(r) {
     if (!r) return;
-    var suite = r.cible ? 'Continuer' : (r.correct ? 'Continuer' : 'Réessayer');
-    dialogue(r.correct ? '✔ Bonne réponse' : '✘ Pas tout à fait', r.retro, [{ texte: suite, action: function () {
+    var suite = r.cible ? t('continuer') : (r.correct ? t('continuer') : t('reessayer'));
+    dialogue(r.correct ? t('bonne') : t('pasTout'), r.retroTraduit != null ? r.retroTraduit : r.retro, [{ texte: suite, action: function () {
       if (r.cible) { C.aller(etat.sc, etat.session, r.cible); apresDeplacement(); } else { afficherScene(); majHUD(); }
     } }]);
   }
@@ -490,25 +531,29 @@
     var r = C.noteScorm(etat.sc, etat.session);
     if (!etat.session.rapporte) { etat.session.rapporte = true; scorm.rapporter(etat.sc, etat.session); }
     var lignes = [];
-    if (r.tempsEcoule) lignes.push('⏱ Temps écoulé : le scénario s’est arrêté.');
+    var nb = function (x) { return L() === 'en' ? String(x) : String(x).replace('.', ','); };
+    if (r.tempsEcoule) lignes.push(t('tempsEcoule'));
     if (r.questionsTotal || r.objetsTotal) {
-      lignes.push('Résultat : ' + r.pourcent + ' % (' + String(r.gagne).replace('.', ',') + ' / ' + String(r.maximum).replace('.', ',') + ' points)' + (scorm.actif() ? ' · envoyé à Moodle' : ''));
-      lignes.push(r.reussi ? '✔ Réussi (seuil : ' + r.seuil + ' %)' : '✘ Non réussi (seuil : ' + r.seuil + ' %)');
+      lignes.push(t('resultat', { p: r.pourcent, g: nb(r.gagne), m: nb(r.maximum) }) + (scorm.actif() ? t('moodle') : ''));
+      lignes.push(t(r.reussi ? 'reussi' : 'nonReussi', { s: r.seuil }));
     }
-    if (r.critiques.length) lignes.push('⚠ Erreur' + (r.critiques.length > 1 ? 's' : '') + ' critique' + (r.critiques.length > 1 ? 's' : '') + ' :\n' + r.critiques.map(function (c) { return '• ' + c.choix + (c.scene ? ' (' + c.scene + ')' : ''); }).join('\n'));
-    if (r.duree) lignes.push('Durée : ' + Math.floor(r.duree / 60000) + ' min ' + Math.round((r.duree % 60000) / 1000) + ' s');
-    if (r.questionsTotal) lignes.push('Questions réussies : ' + r.questionsReussies + ' / ' + r.questionsTotal + ' (' + r.tentatives + ' réponse' + (r.tentatives > 1 ? 's' : '') + ' au total)');
-    if (r.objetsTotal) lignes.push('Objets trouvés : ' + r.objetsTrouves + ' / ' + r.objetsTotal);
-    lignes.push('Parcours : ' + r.parcours.join(' → '));
+    var critiquesTr = [];
+    etat.session.reponses.forEach(function (x) { var sc_ = C.trouverScene(etat.sc, x.sceneId), p = sc_ && C.trouverPoint(sc_, x.pointId), c = p && p.choix ? p.choix[x.choix] : null; if (c && c.critique) critiquesTr.push('• ' + X(c, 'texte') + ' (' + X(sc_, 'nom') + ')'); });
+    if (critiquesTr.length) lignes.push(t('critiques') + '\n' + critiquesTr.join('\n'));
+    if (r.duree) lignes.push(t('duree', { m: Math.floor(r.duree / 60000), s: Math.round((r.duree % 60000) / 1000) }));
+    if (r.questionsTotal) lignes.push(t('questions', { a: r.questionsReussies, b: r.questionsTotal, c: r.tentatives }));
+    if (r.objetsTotal) lignes.push(t('objetsTrouves', { a: r.objetsTrouves, b: r.objetsTotal }));
+    lignes.push(t('parcours', { x: etat.session.visitees.map(function (id) { var sc_ = C.trouverScene(etat.sc, id); return sc_ ? X(sc_, 'nom') : id; }).join(' → ') }));
+    etat.session.langue = L();
     var resEleve = null;
     if (LECTURE) {
       if (!etat.session.resultat) { etat.session.resultat = C.resultatEleve(etat.sc, etat.session, scorm.nom() || nomEleve()); ajouterResultats([etat.session.resultat]); }
       resEleve = etat.session.resultat;
     }
-    dialogue('Scénario terminé', lignes.join('\n'), [
-      resEleve ? { texte: '📤 Envoyer mon résultat à l’enseignant', action: function () { envoyerResultat(resEleve); } } : null,
-      { texte: 'Recommencer', action: function () { etat.session = C.creerSession(etat.sc); apresDeplacement(); } },
-      LECTURE ? null : { texte: 'Retour à l’édition', action: function () { changerOnglet('scenes'); } }
+    dialogue(t('termine'), lignes.join('\n'), [
+      resEleve ? { texte: t('envoyer'), action: function () { envoyerResultat(resEleve); } } : null,
+      { texte: t('recommencer'), action: function () { etat.session = C.creerSession(etat.sc); apresDeplacement(); } },
+      LECTURE ? null : { texte: t('retourEdition'), action: function () { changerOnglet('scenes'); } }
     ].filter(Boolean));
   }
   function majHUD() {
@@ -516,16 +561,16 @@
     vider(hud);
     if (etat.mode !== 'play' || !etat.session) return;
     var s = sceneActive();
-    hud.appendChild(h('strong', { text: s.nom }));
+    hud.appendChild(h('strong', { text: X(s, 'nom') }));
     var req = s.points.filter(function (p) { return p.type === 'objet' && p.requis !== false; });
-    if (req.length) hud.appendChild(h('span', { text: 'Objets : ' + (req.length - C.objetsManquants(s, etat.session).length) + ' / ' + req.length }));
+    if (req.length) hud.appendChild(h('span', { text: t('objetsHud', { a: req.length - C.objetsManquants(s, etat.session).length, b: req.length }) }));
     if (s.audio && medias[s.audio.id]) {
-      hud.appendChild(h('button', { type: 'button', text: sonScene.paused ? '🔊 Écouter' : '🔊 Réécouter', title: s.audioBoucle ? 'Son d’ambiance' : 'Narration de la scène', onclick: function () { jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); }); } }));
+      hud.appendChild(h('button', { type: 'button', text: sonScene.paused ? t('ecouter') : t('reecouter'), title: s.audioBoucle ? 'Son d’ambiance' : 'Narration de la scène', onclick: function () { jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); }); } }));
     }
-    if (etat.sc.tempsLimite && !etat.session.termine) { hud.appendChild(h('span', { 'class': 'chrono-jeu', title: 'Temps restant' })); setTimeout(ticChrono, 0); }
-    if (etat.attente) hud.appendChild(h('span', { 'class': 'attente', text: '⏸ Cliquez sur le point pour continuer' }));
+    if (etat.sc.tempsLimite && !etat.session.termine) { hud.appendChild(h('span', { 'class': 'chrono-jeu', title: t('tempsRestant') })); setTimeout(ticChrono, 0); }
+    if (etat.attente) hud.appendChild(h('span', { 'class': 'attente', text: t('attente') }));
     if (C.TYPES_MEDIA[s.mediaType].video) {
-      hud.appendChild(h('button', { type: 'button', text: '⏯ Vidéo', onclick: function () {
+      hud.appendChild(h('button', { type: 'button', text: t('video'), onclick: function () {
         video.muted = false;
         if (video.paused) video.play().catch(function () {}); else video.pause();
       } }));
@@ -535,7 +580,7 @@
   /* ---------- Dialogues (DOM hors VR, panneau 3D en VR) ---------- */
   var toastMin = null;
   function message(texte) {
-    if (estVR()) { panneau3D('', texte, [{ texte: 'OK' }]); return; }
+    if (estVR()) { panneau3D('', texte, [{ texte: t('ok') }]); return; }
     var t = $('#toast');
     t.textContent = texte;
     t.hidden = false;
@@ -709,21 +754,83 @@
     c.appendChild(h('p', { 'class': 'muted small rappel-partage' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
       h('a', { href: '#', text: 'Voir tous mes scénarios…', onclick: function (ev) { ev.preventDefault(); afficherMes(); } })]));
   }
+  /* ---------- Traductions (saisie par l'enseignant) ---------- */
+  function langueSaisie() { var lg = etat.langueSaisie || 'fr'; return lg !== 'fr' && (etat.sc.langues || []).indexOf(lg) >= 0 ? lg : 'fr'; }
+  /* Champ de texte qui modifie l'original (français) ou la traduction de la langue de saisie. */
+  function champTraduit(obj, cle, tag, attrs, apres, defaut) {
+    var lg = langueSaisie(), trad = lg !== 'fr';
+    var a = {};
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    a.value = trad ? ((obj.i18n && obj.i18n[lg] && obj.i18n[lg][cle]) || '') : (obj[cle] || '');
+    if (trad) { a.placeholder = obj[cle] || ''; a.title = 'Français : ' + (obj[cle] || '(vide)'); a['class'] = ((a['class'] || '') + ' traduit').trim(); a.lang = lg; }
+    a.onchange = function (e) {
+      var v = e.target.value;
+      if (trad) {
+        obj.i18n = obj.i18n || {};
+        if (v.trim()) { obj.i18n[lg] = obj.i18n[lg] || {}; obj.i18n[lg][cle] = v; }
+        else if (obj.i18n[lg]) { delete obj.i18n[lg][cle]; if (!Object.keys(obj.i18n[lg]).length) delete obj.i18n[lg]; }
+        if (!Object.keys(obj.i18n).length) delete obj.i18n;
+      } else obj[cle] = v || defaut || '';
+      sauver();
+      if (apres) apres();
+    };
+    return h(tag, a);
+  }
+  function barreLangues() {
+    var autres = etat.sc.langues || [];
+    if (!autres.length) return null;
+    var lg = langueSaisie();
+    var boutons = ['fr'].concat(autres).map(function (x) {
+      var manq = x === 'fr' ? 0 : C.traductionsManquantes(etat.sc, x);
+      return h('button', { type: 'button', 'class': x === lg ? 'primary petit' : 'petit', title: x === 'fr' ? 'Texte original' : (manq ? manq + ' texte(s) à traduire' : 'Tout est traduit'), text: C.LANGUES[x] + (x === 'fr' ? '' : manq ? ' (' + manq + ')' : ' ✔'), onclick: function () { etat.langueSaisie = x; rafraichir(); } });
+    });
+    var barre = h('div', { 'class': 'barre-langues' }, [h('span', { 'class': 'small', text: '🌐 Saisie :' })].concat(boutons));
+    if (lg !== 'fr' && window.Translator && C.traductionsManquantes(etat.sc, lg)) {
+      barre.appendChild(h('button', { type: 'button', 'class': 'petit', text: '✨ Traduire automatiquement les textes vides', title: 'Traduction du navigateur, sur l’ordinateur : relisez ensuite chaque texte', onclick: function (ev) { traduireAuto(lg, ev.target); } }));
+    }
+    return barre;
+  }
+  /* Traduction automatique avec l'outil intégré au navigateur (Chrome récent), sans envoyer le texte ailleurs. */
+  function traduireAuto(lg, bouton) {
+    bouton.disabled = true; bouton.textContent = 'Préparation de la traduction…';
+    window.Translator.create({ sourceLanguage: 'fr', targetLanguage: lg }).then(function (tr) {
+      var aFaire = C.textesATraduire(etat.sc).filter(function (x) { var o = x[0]; return !(o.i18n && o.i18n[lg] && o.i18n[lg][x[1]]); });
+      var n = 0;
+      return aFaire.reduce(function (p, x) {
+        return p.then(function () { return tr.translate(String(x[0][x[1]])).then(function (v) {
+          var o = x[0]; o.i18n = o.i18n || {}; o.i18n[lg] = o.i18n[lg] || {}; o.i18n[lg][x[1]] = v; n++;
+          bouton.textContent = 'Traduction… ' + n + ' / ' + aFaire.length;
+        }); });
+      }, Promise.resolve()).then(function () { sauver(); rafraichir(); message(n + ' texte(s) traduit(s) en ' + C.LANGUES[lg] + '. Relisez-les avant de donner le scénario aux élèves.'); });
+    }).catch(function () { bouton.disabled = false; bouton.textContent = '✨ Traduire automatiquement les textes vides'; message('La traduction automatique n’est pas disponible dans ce navigateur.'); });
+  }
   function rendreOngletScenario() {
     var o = $('#onglet-scenario'), sc = etat.sc, e = entreeCourante();
     vider(o);
     o.appendChild(h('label', { text: 'Titre', style: 'margin-top:0' }));
-    o.appendChild(h('input', { type: 'text', value: sc.titre, onchange: function (ev) { sc.titre = ev.target.value || 'Mon scénario'; sauver(); rafraichir(); } }));
+    var bl = barreLangues(); if (bl) o.insertBefore(bl, o.firstChild);
+    o.appendChild(champTraduit(sc, 'titre', 'input', { type: 'text' }, rafraichir, 'Mon scénario'));
     o.appendChild(h('label', { text: 'Programme de formation (DEP)' }));
     o.appendChild(selectProgrammes(programmeDe(sc), function (v) { sc.programme = v === 'Autre programme' ? '' : v; choisirFiltre(programmeDe(sc)); sauver(); rafraichir(); }));
     o.appendChild(h('label', { text: 'Description (pour les collègues et la bibliothèque)' }));
-    o.appendChild(h('textarea', { value: sc.description || '', placeholder: 'Ex. : L’élève entre dans la chambre, repère le matériel et choisit la bonne première action.', onchange: function (ev) { sc.description = ev.target.value; sauver(); } }));
+    o.appendChild(champTraduit(sc, 'description', 'textarea', { placeholder: 'Ex. : L’élève entre dans la chambre, repère le matériel et choisit la bonne première action.' }));
     o.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:12px; align-items:flex-end' }, [
       h('div', {}, [h('label', { text: 'Seuil de réussite (%)', style: 'margin-top:0' }),
         h('input', { type: 'number', min: '0', max: '100', step: '5', value: sc.seuil != null ? String(sc.seuil) : '', placeholder: String(C.SEUIL_REUSSITE), style: 'width:8em', onchange: function (ev) { var v = ev.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete sc.seuil; else sc.seuil = Math.max(0, Math.min(100, Math.round(Number(v)))); sauver(); } })]),
       h('div', {}, [h('label', { text: 'Temps limite (minutes)', style: 'margin-top:0' }),
         h('input', { type: 'number', min: '0', step: '0.5', value: sc.tempsLimite != null ? String(sc.tempsLimite) : '', placeholder: 'aucun', style: 'width:8em', onchange: function (ev) { var v = Number(ev.target.value); if (!ev.target.value.trim() || !isFinite(v) || v <= 0) delete sc.tempsLimite; else sc.tempsLimite = Math.round(v * 10) / 10; sauver(); } })])
     ]));
+    o.appendChild(h('label', { text: 'Langues offertes à l’élève' }));
+    o.appendChild(h('div', { 'class': 'ligne' }, [h('label', { 'class': 'case', style: 'margin:0' }, [h('input', { type: 'checkbox', checked: true, disabled: true }), 'Français (original)'])].concat(['en', 'es'].map(function (lg) {
+      return h('label', { 'class': 'case', style: 'margin:0' }, [h('input', { type: 'checkbox', checked: (sc.langues || []).indexOf(lg) >= 0, onchange: function (e) {
+        var l = (sc.langues || []).filter(function (x) { return x !== lg; });
+        if (e.target.checked) l.push(lg);
+        if (l.length) sc.langues = l; else delete sc.langues;
+        if (e.target.checked) etat.langueSaisie = lg;
+        sauver(); rafraichir();
+      } }), C.LANGUES[lg]]);
+    }))));
+    o.appendChild(h('p', { 'class': 'muted small', text: 'Cochez une langue, puis choisissez-la dans « 🌐 Saisie » (ici ou dans « Scènes et points ») : les champs de texte servent alors à écrire la traduction, avec le français en indice. L’élève choisit sa langue au départ ; un texte non traduit reste en français. Les sons ne sont pas traduits.' }));
     o.appendChild(h('p', { 'class': 'muted small', text: 'Les points se règlent sur chaque choix de réponse et chaque objet à trouver (onglet « Scènes et points »). Par défaut : 1 point par bonne réponse du premier coup et 1 point par objet. Une erreur critique fait échouer, peu importe la note.' }));
     var nb = { navigation: 0, objet: 0, info: 0, question: 0 };
     sc.scenes.forEach(function (s) { s.points.forEach(function (p) { nb[p.type]++; }); });
@@ -950,10 +1057,11 @@
     vider(d);
     var s = sceneActive(), p = pointActif();
     if (!s) { d.appendChild(h('p', { 'class': 'muted', text: 'Ajoutez une scène pour commencer.' })); return; }
+    var blP = barreLangues(); if (blP) d.appendChild(blP);
     if (p) { d.appendChild(carteProprietesPoint(s, p)); return; }
     d.appendChild(h('h2', { text: 'Scène « ' + s.nom + ' »' }));
     d.appendChild(h('label', { text: 'Nom de la scène', style: 'margin-top:0' }));
-    d.appendChild(h('input', { type: 'text', value: s.nom, onchange: function (e) { s.nom = e.target.value || 'Scène'; sauver(); rafraichir(); } }));
+    d.appendChild(champTraduit(s, 'nom', 'input', { type: 'text' }, rafraichir, 'Scène'));
     d.appendChild(h('label', { text: 'Média' }));
     d.appendChild(h('div', { 'class': 'ligne' }, [
       h('span', { 'class': 'muted small', style: 'flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap', text: s.media ? s.media.nom : 'aucun' }),
@@ -1022,7 +1130,7 @@
     carte.appendChild(h('button', { type: 'button', text: '← Scène « ' + s.nom + ' »', style: 'margin-bottom:10px', onclick: function () { etat.pointId = null; etat.outil = null; rafraichir(); } }));
     carte.appendChild(h('h2', {}, [h('span', { 'class': 'puce', style: 'display:inline-block; margin-right:6px; background:' + COULEURS[p.type] }), C.TYPES_POINT[p.type]]));
     carte.appendChild(h('label', { text: 'Nom affiché', style: 'margin-top:0' }));
-    carte.appendChild(h('input', { type: 'text', value: p.libelle, onchange: function (e) { p.libelle = e.target.value; sauver(); rafraichir(); } }));
+    carte.appendChild(champTraduit(p, 'libelle', 'input', { type: 'text' }, rafraichir));
     if (p.type === 'navigation') {
       carte.appendChild(h('label', { text: 'Mène à la scène' }));
       var sel = optionsScenes(p.cible, '— choisir —');
@@ -1036,19 +1144,19 @@
         h('input', { type: 'number', step: '0.5', value: p.points != null ? String(p.points) : '', placeholder: '1', style: 'width:5.5em', onchange: function (e) { var v = e.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete p.points; else p.points = Number(v); sauver(); } })
       ]));
       carte.appendChild(h('label', { text: 'Message quand l’élève le trouve' }));
-      carte.appendChild(h('input', { type: 'text', value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
+      carte.appendChild(champTraduit(p, 'texte', 'input', { type: 'text' }));
     } else if (p.type === 'info') {
       carte.appendChild(h('label', { text: 'Texte affiché' }));
-      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
+      carte.appendChild(champTraduit(p, 'texte', 'textarea', {}));
     } else if (p.type === 'question') {
       carte.appendChild(h('label', { text: 'Énoncé de la question' }));
-      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); rafraichir(); } }));
+      carte.appendChild(champTraduit(p, 'texte', 'textarea', {}, rafraichir));
       p.choix.forEach(function (c, i) {
         var sc = optionsScenes(c.cible, 'Rester dans cette scène');
         sc.addEventListener('change', function (e) { c.cible = e.target.value || null; sauver(); rafraichir(); });
         carte.appendChild(h('div', { 'class': 'choix' }, [
           h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap' }, [
-            h('input', { type: 'text', value: c.texte, 'aria-label': 'Choix ' + (i + 1), onchange: function (e) { c.texte = e.target.value; sauver(); rafraichir(); } }),
+            champTraduit(c, 'texte', 'input', { type: 'text', 'aria-label': 'Choix ' + (i + 1) }, rafraichir),
             h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Supprimer ce choix', onclick: function () { p.choix.splice(i, 1); sauver(); rafraichir(); } })
           ]),
           h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: c.correct, onchange: function (e) { c.correct = e.target.checked; sauver(); rafraichir(); } }), 'Bonne réponse']),
@@ -1060,7 +1168,7 @@
           h('label', { text: 'Si l’élève choisit ceci, aller à…' }),
           sc,
           h('label', { text: 'Rétroaction' }),
-          h('input', { type: 'text', value: c.retro, placeholder: 'Ex. : Exact, on se lave d’abord les mains.', onchange: function (e) { c.retro = e.target.value; sauver(); } })
+          champTraduit(c, 'retro', 'input', { type: 'text', placeholder: 'Ex. : Exact, on se lave d’abord les mains.' })
         ]));
       });
       carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
@@ -1125,14 +1233,24 @@
   function envoyerResultat(r) {
     var nom = 'resultat-' + nomFichier(r.eleve) + '-' + nomFichier(r.scenario).slice(0, 40) + '.json';
     telecharger(nom, new Blob([JSON.stringify(r)], { type: 'application/json' }));
-    dialogue('Fichier téléchargé', 'Le fichier « ' + nom + ' » est dans tes téléchargements.\n\nRemets-le à ton enseignant : dépôt Moodle ou Teams, ou courriel.', [{ texte: 'OK' }]);
+    dialogue(t('telecharge'), t('telechargeTexte', { x: nom }), [{ texte: t('ok') }]);
   }
   /* Nom de l'élève au départ (pas dans Moodle, qui le donne déjà). */
+  function choisirLangue(lg) {
+    langueEleve = lg;
+    try { localStorage.setItem('simfp.langue', lg); } catch (e) { /* rien */ }
+    document.documentElement.lang = lg === 'fr' ? 'fr-CA' : lg;
+    $('#b-recommencer').textContent = t('recommencerHaut');
+    $('#b-ouvrir-eleve').textContent = t('ouvrirZip');
+    var titre = $('#titre-lecture'); if (etat.sc) titre.textContent = X(etat.sc, 'titre') + (titre.dataset.eleve ? ' · ' + titre.dataset.eleve : '');
+  }
+  function languesOffertes() { return ['fr'].concat((etat.sc && etat.sc.langues) || []); }
   function demanderNom(suite) {
-    if (scorm.nom()) { suite(); return; }
+    var offertes = languesOffertes();
+    if (scorm.nom() && offertes.length < 2) { suite(); return; }
     var d = $('#dialogue');
     vider(d);
-    var champ = h('input', { type: 'text', value: nomEleve(), placeholder: 'Prénom et nom', autocomplete: 'name', style: 'font-size:18px; padding:10px; width:100%; margin:8px 0 14px' });
+    var champ = h('input', { type: 'text', value: nomEleve(), placeholder: t('nomPh'), autocomplete: 'name', style: 'font-size:18px; padding:10px; width:100%; margin:8px 0 14px' });
     var partir = function () {
       var n = champ.value.trim().slice(0, 60);
       try { if (n) localStorage.setItem('simfp.eleve', n); } catch (e) { /* rien */ }
@@ -1140,29 +1258,44 @@
       d.hidden = true; vider(d); suite();
     };
     champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') partir(); });
-    d.appendChild(h('div', {}, [
-      h('h2', { text: 'Avant de commencer' }),
-      h('p', { text: 'Écris ton nom : il paraîtra sur ton résultat.' }),
-      champ,
-      h('div', { 'class': 'choix-dialogue' }, [h('button', { type: 'button', 'class': 'primary', text: 'Commencer', onclick: partir })])
-    ]));
+    var dessiner = function () {
+      vider(d);
+      var langues = offertes.length > 1 ? h('div', { 'class': 'ligne', role: 'group', 'aria-label': t('langue'), style: 'margin:4px 0 12px' }, offertes.map(function (lg) {
+        return h('button', { type: 'button', 'class': lg === langueEleve ? 'primary' : '', text: C.LANGUES[lg], onclick: function () { var v = champ.value; choisirLangue(lg); champ.placeholder = t('nomPh'); champ.value = v; dessiner(); } });
+      })) : null;
+      d.appendChild(h('div', {}, [
+        h('h2', { text: t('avant') }),
+        langues,
+        scorm.nom() ? null : h('p', { text: t('tonNom') }),
+        scorm.nom() ? null : champ,
+        h('div', { 'class': 'choix-dialogue' }, [h('button', { type: 'button', 'class': 'primary', text: t('commencer'), onclick: partir })])
+      ].filter(Boolean)));
+    };
+    dessiner();
     d.hidden = false;
     setTimeout(function () { champ.focus(); champ.select(); }, 50);
   }
   function lancerLecture(sc) {
     etat.sc = sc;
-    document.title = sc.titre + ' · SimFP VR';
+    if (!lancerLecture.langueChoisie) {
+      lancerLecture.langueChoisie = true;
+      var offertes = languesOffertes(), voulue = '';
+      try { voulue = localStorage.getItem('simfp.langue') || ''; } catch (e) { /* rien */ }
+      var nav = (navigator.language || 'fr').slice(0, 2);
+      choisirLangue(offertes.indexOf(voulue) >= 0 ? voulue : offertes.indexOf(nav) >= 0 ? nav : 'fr');
+    }
+    document.title = X(sc, 'titre') + ' · SimFP VR';
     var eleve = $('#titre-lecture').dataset.eleve;
-    $('#titre-lecture').textContent = sc.titre + (eleve ? ' · ' + eleve : '');
+    $('#titre-lecture').textContent = X(sc, 'titre') + (eleve ? ' · ' + eleve : '');
     var pbs = C.valider(sc).filter(function (x) { return x.niveau === 'erreur'; });
     if (!pbs.length && !lancerLecture.nomDemande) { lancerLecture.nomDemande = true; demanderNom(function () { lancerLecture(sc); }); return; }
-    if (pbs.length) { dialogue('Scénario incomplet', 'Ce scénario ne peut pas être joué :\n' + pbs.map(function (x) { return '• ' + x.message; }).join('\n'), [{ texte: 'Fermer' }]); return; }
+    if (pbs.length) { dialogue(t('incomplet'), t('incompletTexte') + '\n' + pbs.map(function (x) { return '• ' + x.message; }).join('\n'), [{ texte: t('fermer') }]); return; }
     jouer();
   }
   function demarrerLecture() {
     if (scorm.demarrer()) { var n = scorm.nom(); if (n) $('#titre-lecture').dataset.eleve = n; }
     var v = PARAMS.get('jouer') || '';
-    var echec = function (msg) { dialogue('Impossible d’ouvrir le scénario', msg + '\n\nVous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.', [{ texte: 'Ouvrir un fichier', action: function () { $('#f-ouvrir').click(); } }]); };
+    var echec = function (msg) { dialogue(t('impossible'), msg + '\n\n' + t('ouvrirFichierTexte'), [{ texte: t('ouvrirFichier'), action: function () { $('#f-ouvrir').click(); } }]); };
     if (PAQUET) {
       fetch(PAQUET.zip).then(function (r) { if (!r.ok) throw new Error('Le fichier du scénario est introuvable dans le paquet.'); return r.arrayBuffer(); })
         .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });

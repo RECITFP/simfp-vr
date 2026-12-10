@@ -98,9 +98,47 @@
     if (t == null) return true;
     return t >= (p.debut || 0) && (p.fin == null || t < p.fin);
   }
+  /* ---------- Langues : le français est l'original, l'enseignant ajoute des traductions ---------- */
+  var LANGUES = { fr: 'Français', en: 'English', es: 'Español' };
+  var CHAMPS_TRADUITS = { scenario: ['titre', 'description'], scene: ['nom'], point: ['libelle', 'texte'], choix: ['texte', 'retro'] };
+  function i18nPropre(brut, champs) {
+    if (!brut || typeof brut !== 'object') return null;
+    var r = {};
+    Object.keys(LANGUES).forEach(function (lg) {
+      if (lg === 'fr' || !brut[lg] || typeof brut[lg] !== 'object') return;
+      champs.forEach(function (c) { var v = brut[lg][c]; if (typeof v === 'string' && v.trim()) { r[lg] = r[lg] || {}; r[lg][c] = v; } });
+    });
+    return Object.keys(r).length ? r : null;
+  }
+  /* Le texte dans la langue demandée, ou l'original français s'il n'est pas traduit. */
+  function tx(obj, champ, langue) {
+    if (!obj) return '';
+    var t = langue && langue !== 'fr' && obj.i18n && obj.i18n[langue] && obj.i18n[langue][champ];
+    return t && String(t).trim() ? t : (obj[champ] == null ? '' : obj[champ]);
+  }
+  /* Chaque texte à traduire : [objet, champ]. */
+  function textesATraduire(sc) {
+    var l = [];
+    function ajout(o, champs) { champs.forEach(function (c) { if (o[c] && String(o[c]).trim()) l.push([o, c]); }); }
+    ajout(sc, CHAMPS_TRADUITS.scenario);
+    sc.scenes.forEach(function (s) {
+      ajout(s, CHAMPS_TRADUITS.scene);
+      s.points.forEach(function (p) {
+        ajout(p, p.type === 'navigation' ? ['libelle'] : CHAMPS_TRADUITS.point);
+        (p.choix || []).forEach(function (c) { ajout(c, CHAMPS_TRADUITS.choix); });
+      });
+    });
+    return l;
+  }
+  function traductionsManquantes(sc, langue) {
+    return textesATraduire(sc).filter(function (x) { var o = x[0]; return !(o.i18n && o.i18n[langue] && o.i18n[langue][x[1]]); }).length;
+  }
   function normaliser(brut) {
     if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
     var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), description: String(brut.description || ''), depart: brut.depart || null, scenes: [] };
+    var langues = (Array.isArray(brut.langues) ? brut.langues : []).filter(function (lg) { return LANGUES[lg] && lg !== 'fr'; });
+    if (langues.length) sc.langues = langues.filter(function (lg, i) { return langues.indexOf(lg) === i; });
+    var i18nSc = i18nPropre(brut.i18n, CHAMPS_TRADUITS.scenario); if (i18nSc) sc.i18n = i18nSc;
     var seuil = Number(brut.seuil); if (brut.seuil != null && brut.seuil !== '' && isFinite(seuil)) sc.seuil = Math.max(0, Math.min(100, Math.round(seuil)));
     var limite = Number(brut.tempsLimite); if (brut.tempsLimite && isFinite(limite) && limite > 0) sc.tempsLimite = Math.round(limite * 10) / 10;
     brut.scenes.forEach(function (s) {
@@ -108,6 +146,7 @@
       n.id = String(s.id || n.id);
       n.mediaType = TYPES_MEDIA[s.mediaType] ? s.mediaType : 'photo360';
       n.media = refMedia(s.media);
+      var i18nS = i18nPropre(s.i18n, CHAMPS_TRADUITS.scene); if (i18nS) n.i18n = i18nS;
       n.audio = refMedia(s.audio);
       n.audioBoucle = !!s.audioBoucle;
       n.videoBoucle = s.videoBoucle !== false;
@@ -119,6 +158,7 @@
         q.id = String(p.id || q.id);
         q.libelle = String(p.libelle != null ? p.libelle : q.libelle);
         if (p.audio) q.audio = refMedia(p.audio);
+        var i18nP = i18nPropre(p.i18n, CHAMPS_TRADUITS.point); if (i18nP) q.i18n = i18nP;
         var d = temps(p.debut), f = temps(p.fin);
         if (d != null) q.debut = d;
         if (f != null) q.fin = f;
@@ -132,6 +172,7 @@
             var ch = { texte: String(c.texte || ''), correct: !!c.correct, cible: c.cible || null, retro: String(c.retro || '') };
             if (c.points != null && c.points !== '' && isFinite(Number(c.points))) ch.points = Number(c.points);
             if (c.critique) ch.critique = true;
+            var i18nC = i18nPropre(c.i18n, CHAMPS_TRADUITS.choix); if (i18nC) ch.i18n = i18nC;
             return ch;
           });
         }
@@ -189,6 +230,10 @@
       });
     });
     if (!uneFin) add('avert', 'Aucune scène n’est marquée comme fin : l’élève ne verra pas de résultat final.');
+    (sc.langues || []).forEach(function (lg) {
+      var m = traductionsManquantes(sc, lg);
+      if (m) add('avert', m + ' texte' + (m > 1 ? 's' : '') + ' pas encore traduit' + (m > 1 ? 's' : '') + ' en ' + LANGUES[lg] + ' : l’élève les verra en français.');
+    });
     return l;
   }
 
@@ -233,10 +278,10 @@
   }
   function naviguer(sc, session, pointId) {
     var p = trouverPoint(sceneCourante(sc, session), pointId);
-    if (!p || p.type !== 'navigation') return { ok: false, message: 'Passage introuvable.' };
+    if (!p || p.type !== 'navigation') return { ok: false, code: 'introuvable', message: 'Passage introuvable.' };
     var manq = objetsManquants(sceneCourante(sc, session), session).length;
-    if (p.verrou && manq > 0) return { ok: false, message: 'Il te manque encore ' + manq + (manq > 1 ? ' objets' : ' objet') + ' dans cette scène.' };
-    if (!aller(sc, session, p.cible)) return { ok: false, message: 'Ce passage ne mène nulle part.' };
+    if (p.verrou && manq > 0) return { ok: false, code: 'manque', n: manq, message: 'Il te manque encore ' + manq + (manq > 1 ? ' objets' : ' objet') + ' dans cette scène.' };
+    if (!aller(sc, session, p.cible)) return { ok: false, code: 'nulle-part', message: 'Ce passage ne mène nulle part.' };
     return { ok: true };
   }
   /* Enregistre la réponse ; l’appelant décide quand suivre l’embranchement (cible). */
@@ -384,7 +429,7 @@
       simfpResultat360: 1,
       id: date.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
       eleve: String(eleve || '').trim() || '—', date: date.toISOString(),
-      scenario: sc.titre, programme: sc.programme || '',
+      scenario: sc.titre, programme: sc.programme || '', langue: (session.langue || 'fr'),
       pourcent: n.pourcent, gagne: n.gagne, maximum: n.maximum, seuil: n.seuil, reussi: n.reussi,
       tempsEcoule: n.tempsEcoule, critiques: n.critiques.length, duree: n.duree,
       objetsTrouves: n.objetsTrouves, objetsTotal: n.objetsTotal, parcours: n.parcours,
@@ -497,6 +542,7 @@
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
+    LANGUES: LANGUES, tx: tx, textesATraduire: textesATraduire, traductionsManquantes: traductionsManquantes,
     temps: temps, texteTemps: texteTemps, visibleA: visibleA,
     refMedia: refMedia, porteursMedias: porteursMedias,
     trouverScene: trouverScene, trouverPoint: trouverPoint, supprimerScene: supprimerScene, normaliser: normaliser,
