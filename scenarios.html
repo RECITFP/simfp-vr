@@ -4,126 +4,230 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SimFP VR · Scénarios 360°</title>
+    <link rel="icon" href="./recit-fp.png" />
+    <script>
+      // Même thème que l'éditeur SimFP VR (clair, foncé ou celui du système), appliqué avant l'affichage.
+      try { var t = localStorage.getItem('simfp.theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    </script>
     <style>
-      :root { --fond: #0e1418; --carte: #141e26; --bord: #2c3842; --texte: #e6edf3; --doux: #93a1ad; --bleu: #4aa3ff; --vert: #9cd67a; --jaune: #ffd166; --rouge: #ff7b7b; --violet: #c792ea; }
+      /* Couleurs et composants repris de l'éditeur SimFP VR (src/styles.css). */
+      :root {
+        --bg: #f4f6f8; --panel: #ffffff; --ink: #14202b; --muted: #5b6b78; --line: #d8dee4;
+        --accent: #0f6cbd; --accent-ink: #ffffff; --ok: #1e7a46; --warn: #a15c00; --error: #b42318;
+        --soft: #e7f0fb;
+        --c-nav: #4aa3ff; --c-objet: #ffd166; --c-info: #ff9f6b; --c-question: #c792ea;
+        color-scheme: light dark;
+        font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #11171c; --panel: #1a2229; --ink: #e6edf3; --muted: #93a1ad; --line: #2c3842;
+          --accent: #4aa3ff; --accent-ink: #0b1620; --ok: #4cc38a; --warn: #f0b35a; --error: #ff7b72; --soft: #1d2b3a;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #11171c; --panel: #1a2229; --ink: #e6edf3; --muted: #93a1ad; --line: #2c3842;
+        --accent: #4aa3ff; --accent-ink: #0b1620; --ok: #4cc38a; --warn: #f0b35a; --error: #ff7b72; --soft: #1d2b3a;
+        color-scheme: dark;
+      }
+      :root[data-theme="light"] { color-scheme: light; }
       * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 15px; }
-      body { display: flex; flex-direction: column; overflow: hidden; }
-      button, input, select, textarea { font: inherit; color: inherit; }
-      button { border: 0; border-radius: 9px; padding: 7px 12px; background: var(--bord); cursor: pointer; }
-      button:hover { filter: brightness(1.15); }
-      button.principal { background: var(--bleu); color: #0b1620; font-weight: 700; }
-      button.danger { background: #4a2a2a; color: #ffc9c9; }
-      button.actif { outline: 2px solid var(--jaune); }
-      button:disabled { opacity: .45; cursor: default; }
-      input[type=text], textarea, select { width: 100%; background: var(--fond); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px; }
-      textarea { min-height: 70px; resize: vertical; }
-      label { display: block; font-size: 13px; color: var(--doux); margin: 10px 0 3px; }
-      label.case { display: flex; gap: 8px; align-items: center; color: var(--texte); margin: 8px 0; }
-      h2 { font-size: 15px; margin: 0 0 6px; }
-      #barre { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--carte); border-bottom: 1px solid var(--bord); flex-wrap: wrap; }
-      #barre strong { font-size: 16px; }
-      #retour { color: #9fc7ff; text-decoration: none; font-size: 14px; border: 1px solid var(--bord); border-radius: 9px; padding: 6px 10px; }
-      #retour:hover { background: var(--bord); }
-      #titre { max-width: 260px; }
-      #barre .espace { flex: 1; }
-      #zone { flex: 1; display: flex; min-height: 0; }
-      aside { width: 290px; padding: 12px; background: var(--carte); overflow-y: auto; flex: none; }
-      #gauche { border-right: 1px solid var(--bord); }
-      #droite { border-left: 1px solid var(--bord); width: 330px; }
-      #centre { flex: 1; position: relative; min-width: 0; }
+      html, body { margin: 0; height: 100%; }
+      body { background: var(--bg); color: var(--ink); }
+      button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+      button:hover:not(:disabled) { border-color: var(--accent); }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      button.danger, .danger { color: var(--error); }
+      button.actif { border-color: var(--accent); background: var(--soft); font-weight: 600; }
+      a.bouton-lien { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel); color: var(--ink); text-decoration: none; white-space: nowrap; }
+      a.bouton-lien:hover { background: var(--accent); color: var(--accent-ink); }
+      input, select, textarea { font: inherit; width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+      input:not([type="checkbox"]):not([type="radio"]), select { height: 38px; line-height: 1.2; }
+      select {
+        -webkit-appearance: none; appearance: none; padding-right: 30px; cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a97a3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px;
+      }
+      textarea { resize: vertical; min-height: 80px; }
+      label { display: block; font-size: 0.85em; color: var(--muted); margin: 12px 0 4px; }
+      label.case { display: flex; align-items: center; gap: 8px; font-size: 0.92em; color: var(--ink); margin: 8px 0; }
+      label.case input { width: auto; }
+      .muted { color: var(--muted); }
+      .small { font-size: 0.85em; }
+      h2 { font-size: 1em; margin: 4px 0 10px; }
+      .ligne { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .espace { flex: 1; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+
+      .app { height: 100vh; display: flex; flex-direction: column; }
+      .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      .brand { display: flex; align-items: center; gap: 10px; }
+      .brand strong { font-size: 1.2em; }
+      .brand span { color: var(--muted); }
+      .logo-recit-haut { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px 6px; margin-right: 4px; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      .theme-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+      .theme-switch button { border: 0; border-radius: 0; padding: 7px 10px; }
+      .theme-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+      .layout { flex: 1; display: grid; grid-template-columns: 270px 1fr; min-height: 0; }
+      .sidebar { border-right: 1px solid var(--line); padding: 12px; background: var(--panel); overflow: auto; }
+      .sidebar .filter { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; color: var(--muted); margin: 0 0 10px; }
+      .scenario-item { padding: 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; margin-bottom: 6px; }
+      .scenario-item:hover { background: var(--bg); }
+      .scenario-item.active { border-color: var(--accent); background: var(--bg); }
+      .scenario-item .title { font-weight: 600; }
+      .scenario-item .meta { color: var(--muted); font-size: 0.82em; margin: 2px 0; }
+      .rappel-partage { margin-top: 16px; line-height: 1.4; }
+      .rappel-partage a { color: var(--accent); }
+      .main { padding: 14px 18px; overflow: auto; min-width: 0; display: flex; flex-direction: column; }
+      .status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; font-weight: 600; }
+      .badge { font-size: 0.8em; font-weight: 500; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; }
+      .badge.ok { color: var(--ok); } .badge.warn { color: var(--warn); } .badge.error { color: var(--error); } .badge.neutre { color: var(--muted); }
+      .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; margin-bottom: 14px; }
+      .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+      .tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+      .onglet[hidden] { display: none !important; }
+      .form { max-width: 900px; }
+
+      /* Onglet « Scènes et points » : bande de vignettes, image, propriétés. */
+      #onglet-scenes { flex: 1; display: flex; flex-direction: column; min-height: 520px; }
+      #bande { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 12px; }
+      .vignette { flex: none; width: 150px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 6px; cursor: pointer; text-align: left; }
+      .vignette.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+      .vignette .image { height: 72px; border-radius: 6px; background: #22303b center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: #cfd8df; font-size: 0.8em; }
+      .vignette .nom { font-weight: 600; font-size: 0.9em; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .vignette .meta { font-size: 0.75em; color: var(--muted); }
+      .vignette.ajout { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--accent); font-weight: 600; border-style: dashed; min-height: 110px; }
+      .pastille { font-size: 0.72em; border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; margin-left: 4px; color: var(--accent); font-weight: 500; }
+      .atelier { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; min-height: 0; }
+      #centre { position: relative; min-height: 420px; border-radius: 12px; overflow: hidden; background: #1b2630; border: 1px solid var(--line); }
       #centre a-scene { position: absolute; inset: 0; }
-      body[data-mode=play] aside, body[data-mode=play] #outils { display: none; }
-      body[data-mode=edit] #hud { display: none; }
-      .liste-scenes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-      .liste-scenes button { width: 100%; text-align: left; background: var(--fond); border: 1px solid var(--bord); }
-      .liste-scenes button.courante { border-color: var(--bleu); background: #16293a; }
-      .pastille { font-size: 11px; background: var(--bord); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
-      .carte { border: 1px solid var(--bord); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: var(--fond); }
-      .ligne { display: flex; gap: 6px; align-items: center; }
-      .ligne > * { flex: none; }
-      .ligne > input[type=text], .ligne > select { flex: 1; min-width: 0; }
-      .pb { color: var(--rouge); font-size: 13px; margin: 3px 0; cursor: pointer; }
-      .pb.avert { color: var(--jaune); }
-      .ok { color: var(--vert); font-size: 13px; }
-      .doux { color: var(--doux); font-size: 13px; }
-      #outils { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 12px; padding: 6px; flex-wrap: wrap; justify-content: center; max-width: 94%; }
-      #astuce { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 10px; padding: 6px 12px; font-size: 13px; color: var(--doux); max-width: 90%; text-align: center; }
-      #hud { position: absolute; top: 10px; left: 12px; z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
-      #dialogue { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
+      #proprietes { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; }
+      #proprietes .point { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; margin-bottom: 6px; }
+      #proprietes .point.active { border-color: var(--accent); background: var(--soft); }
+      .puce { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+      .choix { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: var(--bg); }
+      #outils { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; background: rgba(20,30,38,.88); border-radius: 12px; padding: 6px; flex-wrap: wrap; justify-content: center; max-width: 94%; }
+      #outils button { background: #2c3842; color: #e6edf3; border-color: #3a4855; }
+      #outils button.actif { background: #4aa3ff; color: #0b1620; border-color: #4aa3ff; }
+      #outils .titre-outils { color: #c9d4dc; font-size: 0.85em; align-self: center; padding: 0 4px; }
+      #astuce { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(20,30,38,.88); border-radius: 10px; padding: 6px 12px; font-size: 13px; color: #c9d4dc; max-width: 90%; text-align: center; }
+      #vide { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 20px; background: #1b2630; }
+      #vide[hidden], #astuce[hidden] { display: none; }
+      #vide .zone { border: 2px dashed #4f6272; border-radius: 16px; padding: 28px 32px; text-align: center; color: #dfe7ee; max-width: 520px; }
+      #vide.survol .zone { border-color: #4aa3ff; background: rgba(74,163,255,.08); }
+      #vide .zone .grand { font-size: 40px; }
+      #vide .zone p { color: #a9b6c1; line-height: 1.45; }
+      #hud { position: absolute; top: 10px; left: 12px; z-index: 5; background: rgba(20,30,38,.88); color: #e6edf3; border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+      #hud:empty { display: none; }
+      #hud button { background: #2c3842; color: #e6edf3; border-color: #3a4855; }
+      #barre-apercu { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+      #barre-apercu[hidden] { display: none; }
+      .pb { color: var(--error); margin: 6px 0; cursor: pointer; }
+      .pb.avert { color: var(--warn); }
+      .ok { color: var(--ok); }
+
+      /* Mode jeu (prévisualisation) et page élève */
+      body[data-mode=play] #bande, body[data-mode=play] #proprietes, body[data-mode=play] #outils, body[data-mode=play] #astuce { display: none; }
+      body[data-mode=play] .atelier { grid-template-columns: 1fr; }
+      .lecture-seul { display: none !important; }
+      body[data-lecture] .edition, body[data-lecture] .sidebar, body[data-lecture] .status, body[data-lecture] .tabs, body[data-lecture] #barre-apercu { display: none !important; }
+      body[data-lecture] .lecture-seul { display: inline-flex !important; }
+      body[data-lecture] .layout { grid-template-columns: 1fr; }
+      body[data-lecture] .main { padding: 0; }
+      body[data-lecture] #centre { border-radius: 0; border: 0; }
+      #titre-lecture { font-weight: 600; color: var(--ink); }
+
+      /* Fenêtres */
+      #dialogue, #problemes, #fenetre { position: fixed; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; }
+      #dialogue { z-index: 30; } #problemes { z-index: 35; } #fenetre { z-index: 34; }
       #dialogue[hidden], #toast[hidden], #problemes[hidden], #fenetre[hidden] { display: none; }
-      #dialogue > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 22px; width: min(520px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; }
-      #dialogue h2 { font-size: 20px; }
+      #dialogue > div, #problemes > div, #fenetre > div { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(560px, calc(100vw - 32px)); max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+      #fenetre > div { width: min(760px, calc(100vw - 32px)); }
+      #dialogue h2, #fenetre h2 { font-size: 1.2em; }
       #dialogue p { font-size: 17px; line-height: 1.45; white-space: pre-wrap; }
-      #dialogue .choix { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-      #dialogue .choix button { text-align: left; padding: 12px 14px; font-size: 16px; }
-      #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 40; background: #1a2229; border: 1px solid var(--bleu); border-radius: 12px; padding: 10px 18px; font-size: 16px; }
-      #problemes { position: fixed; inset: 0; z-index: 35; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
-      #problemes > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 20px; width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
-      #fenetre { position: fixed; inset: 0; z-index: 34; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
-      #fenetre > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 20px; width: min(760px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
-      #fenetre h2 { font-size: 19px; }
-      #fenetre .rangee { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-      #fenetre .rangee.courante { border-color: var(--bleu); }
+      #dialogue .choix-dialogue { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      #dialogue .choix-dialogue button { text-align: left; padding: 12px 14px; font-size: 16px; }
+      #fenetre .rangee { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+      #fenetre .rangee.courante { border-color: var(--accent); }
       #fenetre .rangee .infos { min-width: 220px; flex: 1; }
-      #fenetre .pied { margin-top: 14px; flex-wrap: wrap; }
-      #fenetre .espace { flex: 1; }
-      #scenarios { width: 250px; border-right: 1px solid var(--bord); background: #111a21; }
-      #scenarios .scenario { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; }
-      #scenarios .scenario strong { font-size: 14px; }
-      #scenarios .petit { font-size: 12px; line-height: 1.4; margin-top: 12px; }
-      #scenarios a { color: #9fc7ff; }
-      #gauche { width: 260px; }
-      #droite { width: 300px; }
-      .lecture-seul { display: none; }
-      body[data-lecture] .edition, body[data-lecture] aside { display: none !important; }
-      body[data-lecture] .lecture-seul { display: inline-block; }
-      #titre-lecture { font-weight: 600; }
-      @media (max-width: 1250px) { #scenarios { width: 210px; } #gauche { width: 220px; } #droite { width: 250px; } }
-      #credit { font-size: 12px; color: var(--doux); padding: 4px 12px; border-top: 1px solid var(--bord); background: var(--carte); }
-      #credit a { color: #9fc7ff; }
+      #fenetre .pied { margin-top: 14px; }
+      #toast { position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 40; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 18px; font-size: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+      #credit { font-size: 12px; color: var(--muted); padding: 5px 18px; border-top: 1px solid var(--line); background: var(--panel); }
+      #credit a { color: var(--accent); }
       #video-cache { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-      @media (max-width: 900px) { aside { width: 220px; } #droite { width: 250px; } }
+      @media (max-width: 1100px) { .atelier { grid-template-columns: 1fr; } #proprietes { max-height: none; } .layout { grid-template-columns: 220px 1fr; } }
     </style>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   </head>
   <body data-mode="edit">
-    <header id="barre">
-      <a id="retour" class="edition" href="./" title="Retour à l’éditeur de simulation VR">← Simulation VR</a>
-      <strong>SimFP VR · Scénarios 360°</strong>
-      <input id="titre" class="edition" type="text" aria-label="Titre du scénario" />
-      <span id="titre-lecture" class="lecture-seul"></span>
-      <span class="espace"></span>
-      <button id="b-nouveau" class="edition" type="button">+ Nouveau</button>
-      <button id="b-importer" class="edition" type="button" title="Ajouter un scénario reçu d’un collègue (.zip) à vos scénarios">Importer</button>
-      <button id="b-export" class="edition" type="button" title="Exporter le scénario ouvert, avec ses photos et vidéos">Exporter (.zip)</button>
-      <button id="b-jouer" class="principal edition" type="button" title="Essayer le scénario ici, avec le bouton de retour à l’édition">▶ Jouer</button>
-      <button id="b-editer" class="edition" type="button" hidden>✎ Retour à l’édition</button>
-      <button id="b-web" class="edition" type="button" title="Ouvrir le scénario en mode élève, dans un nouvel onglet, sans les outils d’édition">🌐 Ouvrir sur une page Web</button>
-      <button id="b-recommencer" class="lecture-seul" type="button">↺ Recommencer</button>
-      <button id="b-ouvrir-eleve" class="lecture-seul" type="button" onclick="document.getElementById('f-ouvrir').click()">Ouvrir un scénario (.zip)</button>
-      <input id="f-ouvrir" type="file" accept=".zip" hidden />
-    </header>
-    <main id="zone">
-      <aside id="scenarios" aria-label="Scénarios"></aside>
-      <aside id="gauche" aria-label="Scènes"></aside>
-      <section id="centre">
-        <div id="outils" role="toolbar" aria-label="Ajouter un point interactif"></div>
-        <div id="astuce"></div>
-        <div id="hud" aria-live="polite"></div>
-        <a-scene embedded cursor="rayOrigin: mouse" raycaster="objects: .clickable; far: 500" vr-mode-ui="enabled: true" loading-screen="enabled: false" background="color: #0e1418">
-          <a-camera id="camera" position="0 1.6 0" wasd-controls-enabled="false" look-controls="touchEnabled: true; magicWindowTrackingEnabled: true">
-            <a-entity id="gaze" cursor="fuse: true; fuseTimeout: 1500" raycaster="objects: .clickable; far: 500" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.02" material="color: white; shader: flat; opacity: .85" visible="false"></a-entity>
-          </a-camera>
-          <a-entity id="manette-d" laser-controls="hand: right" raycaster="objects: .clickable; far: 500"></a-entity>
-          <a-entity id="manette-g" laser-controls="hand: left" raycaster="objects: .clickable; far: 500"></a-entity>
-          <a-entity id="monde"></a-entity>
-          <a-entity id="panneau3d"></a-entity>
-        </a-scene>
-      </section>
-      <aside id="droite" aria-label="Propriétés"></aside>
-    </main>
-    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Les scénarios sont enregistrés dans ce navigateur ; exportez-les pour les garder ou les partager.</div>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <img class="logo-recit-haut" src="./recit-fp.png" alt="RÉCIT FP" />
+          <strong>SimFP VR</strong>
+          <span class="edition">Scénarios 360° · photos et vidéos</span>
+          <span id="titre-lecture" class="lecture-seul"></span>
+        </div>
+        <div class="actions edition">
+          <div class="theme-switch" role="group" aria-label="Thème">
+            <button type="button" data-theme-choix="light" title="Thème clair">☀︎ Clair</button>
+            <button type="button" data-theme-choix="dark" title="Thème foncé">☾ Foncé</button>
+            <button type="button" data-theme-choix="auto" title="Suivre le réglage du système">Auto</button>
+          </div>
+          <a class="bouton-lien" href="./" title="Retour à l’éditeur de simulation 3D">🧊 Simulation VR (3D)</a>
+          <button id="b-nouveau" type="button">Nouveau</button>
+          <button id="b-importer" type="button" title="Ajouter un scénario reçu d’un collègue (.zip)">Importer</button>
+          <button id="b-export" type="button" title="Le scénario ouvert, avec ses photos et vidéos, dans un fichier .zip">Exporter</button>
+          <button id="b-proposer" type="button" title="Envoyer ce scénario à la personne responsable pour l’ajouter à la bibliothèque partagée">📤 Proposer à la bibliothèque</button>
+          <button id="b-tout" type="button" title="Tous les scénarios 360° de ce navigateur dans un seul fichier">Tout exporter</button>
+          <button id="b-web" type="button" title="Ouvrir le scénario en mode élève, dans un nouvel onglet">Ouvrir sur une page Web</button>
+        </div>
+        <div class="actions lecture-seul">
+          <button id="b-recommencer" type="button">↺ Recommencer</button>
+          <button id="b-ouvrir-eleve" type="button">Ouvrir un scénario (.zip)</button>
+        </div>
+        <input id="f-ouvrir" type="file" accept=".zip" hidden />
+        <input id="f-media" type="file" accept="image/*,video/*" hidden />
+      </header>
+      <div class="layout">
+        <aside class="sidebar" id="scenarios" aria-label="Scénarios"></aside>
+        <main class="main">
+          <div class="status" id="statut"></div>
+          <nav class="tabs" id="onglets" role="tablist"></nav>
+          <section class="onglet form" id="onglet-scenario" hidden></section>
+          <section class="onglet form" id="onglet-verification" hidden></section>
+          <section class="onglet" id="onglet-scenes">
+            <div id="barre-apercu" hidden>
+              <strong>Prévisualisation</strong><span class="muted">ce que verra l’élève</span>
+              <span class="espace"></span>
+              <button id="b-recommencer-apercu" type="button">↺ Recommencer</button>
+            </div>
+            <div id="bande" aria-label="Scènes"></div>
+            <div class="atelier">
+              <section id="centre">
+                <div id="outils" role="toolbar" aria-label="Ajouter un point interactif"></div>
+                <div id="astuce"></div>
+                <div id="hud" aria-live="polite"></div>
+                <div id="vide" hidden></div>
+                <a-scene embedded cursor="rayOrigin: mouse" raycaster="objects: .clickable; far: 500" vr-mode-ui="enabled: true" loading-screen="enabled: false" background="color: #1b2630">
+                  <a-camera id="camera" position="0 1.6 0" wasd-controls-enabled="false" look-controls="touchEnabled: true; magicWindowTrackingEnabled: true">
+                    <a-entity id="gaze" cursor="fuse: true; fuseTimeout: 1500" raycaster="objects: .clickable; far: 500" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.02" material="color: white; shader: flat; opacity: .85" visible="false"></a-entity>
+                  </a-camera>
+                  <a-entity id="manette-d" laser-controls="hand: right" raycaster="objects: .clickable; far: 500"></a-entity>
+                  <a-entity id="manette-g" laser-controls="hand: left" raycaster="objects: .clickable; far: 500"></a-entity>
+                  <a-entity id="monde"></a-entity>
+                  <a-entity id="panneau3d"></a-entity>
+                </a-scene>
+              </section>
+              <aside id="proprietes" aria-label="Propriétés"></aside>
+            </div>
+          </section>
+        </main>
+      </div>
+      <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a></div>
+    </div>
     <video id="video-cache" playsinline webkit-playsinline loop crossorigin="anonymous"></video>
     <div id="dialogue" role="dialog" aria-modal="true" hidden></div>
     <div id="toast" role="status" hidden></div>

@@ -27,7 +27,7 @@
 
   /* ---------- Modèle ---------- */
   function nouveauScenario(programme) {
-    return { version: 1, titre: 'Mon scénario', programme: programme || '', depart: null, scenes: [] };
+    return { version: 1, titre: 'Mon scénario', programme: programme || '', description: '', depart: null, scenes: [] };
   }
   function nouvelleScene(nom) {
     return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, fin: false, points: [] };
@@ -68,7 +68,7 @@
   /* Rend sûr un scénario lu depuis un fichier ou le stockage local. */
   function normaliser(brut) {
     if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
-    var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), depart: brut.depart || null, scenes: [] };
+    var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), description: String(brut.description || ''), depart: brut.depart || null, scenes: [] };
     brut.scenes.forEach(function (s) {
       var n = nouvelleScene(String(s.nom || 'Scène'));
       n.id = String(s.id || n.id);

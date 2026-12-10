@@ -12,7 +12,7 @@
   function programmeDe(sc) { return sc.programme || 'Autre programme'; }
   var filtre = (function () { try { return localStorage.getItem('simfp.programme') || PROGRAMMES[0]; } catch (e) { return PROGRAMMES[0]; } })();
   function choisirFiltre(p) { filtre = p; try { localStorage.setItem('simfp.programme', p); } catch (e) { /* stockage indisponible */ } }
-  var etat = { sc: C.nouveauScenario(), sceneId: null, pointId: null, outil: null, mode: 'edit', session: null, glisse: false, cleSupport: null };
+  var etat = { onglet: 'scenes', sc: C.nouveauScenario(), sceneId: null, pointId: null, outil: null, mode: 'edit', session: null, glisse: false, cleSupport: null };
   var medias = {}; // id -> { blob, url }
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -279,8 +279,6 @@
     etat.outil = null;
     etat.cleSupport = null;
     document.body.dataset.mode = 'play';
-    $('#b-jouer').hidden = true;
-    $('#b-editer').hidden = false;
     rafraichir();
   }
   function editer() {
@@ -289,8 +287,6 @@
     etat.session = null;
     etat.cleSupport = null;
     document.body.dataset.mode = 'edit';
-    $('#b-jouer').hidden = false;
-    $('#b-editer').hidden = true;
     var s = sceneActive();
     if (!s && etat.sc.scenes.length) etat.sceneId = etat.sc.scenes[0].id;
     rafraichir();
@@ -339,7 +335,7 @@
     lignes.push('Parcours : ' + r.parcours.join(' → '));
     dialogue('Scénario terminé', lignes.join('\n'), [
       { texte: 'Recommencer', action: function () { etat.session = C.creerSession(etat.sc); apresDeplacement(); } },
-      LECTURE ? null : { texte: 'Retour à l’édition', action: editer }
+      LECTURE ? null : { texte: 'Retour à l’édition', action: function () { changerOnglet('scenes'); } }
     ].filter(Boolean));
   }
   function majHUD() {
@@ -380,8 +376,8 @@
     var zone = h('div', {}, [
       h('h2', { text: titre }),
       texte ? h('p', { text: texte }) : null,
-      h('div', { 'class': 'choix' }, boutons.map(function (b, i) {
-        return h('button', { type: 'button', 'class': i === 0 && boutons.length === 1 ? 'principal' : '', text: b.texte, onclick: function () { fermerDialogue(); if (b.action) b.action(); } });
+      h('div', { 'class': 'choix-dialogue' }, boutons.map(function (b, i) {
+        return h('button', { type: 'button', 'class': i === 0 && boutons.length === 1 ? 'primary' : '', text: b.texte, onclick: function () { fermerDialogue(); if (b.action) b.action(); } });
       }))
     ]);
     d.appendChild(zone);
@@ -416,69 +412,283 @@
     panneau3d.appendChild(racine);
   }
 
-  /* ---------- Panneaux d'édition ---------- */
+  /* ---------- Interface (modèle de l'éditeur SimFP VR : liste à gauche, onglets à droite) ---------- */
+  var ONGLETS = [['scenario', 'Scénario'], ['scenes', 'Scènes et points'], ['verification', 'Vérification'], ['apercu', '▶ Prévisualisation']];
   function rafraichir() {
+    if (LECTURE) { majHUD(); afficherScene(); return; }
     rendreScenarios();
-    rendreOutils();
-    rendreGauche();
-    rendreDroite();
-    majHUD();
-    afficherScene();
+    rendreStatut();
+    rendreOnglets();
+    var o = etat.onglet;
+    $('#onglet-scenario').hidden = o !== 'scenario';
+    $('#onglet-verification').hidden = o !== 'verification';
+    $('#onglet-scenes').hidden = o !== 'scenes' && o !== 'apercu';
+    $('#barre-apercu').hidden = o !== 'apercu';
+    if (o === 'scenario') rendreOngletScenario();
+    if (o === 'verification') rendreVerification();
+    if (o === 'scenes' || o === 'apercu') {
+      rendreBande();
+      rendreOutils();
+      rendreProprietes();
+      rendreVide();
+      majHUD();
+      afficherScene();
+    }
   }
-  /* Colonne de gauche, comme dans SimFP VR : programme (DEP) puis les scénarios de ce programme. */
-  function rendreScenarios() {
-    var c = $('#scenarios');
-    if (!c || LECTURE) return;
-    vider(c);
-    c.appendChild(h('h2', { text: 'Scénarios 360°' }));
+  function changerOnglet(o) {
+    if (o === etat.onglet) return;
+    if (o === 'apercu') {
+      var pbs = C.valider(etat.sc);
+      if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { etat.onglet = 'verification'; rafraichir(); message('Corrigez les erreurs avant de prévisualiser.'); return; }
+      etat.onglet = o; jouer(); redimensionner(); return;
+    }
+    if (etat.mode === 'play') { etat.onglet = o; editer(); } else { etat.onglet = o; rafraichir(); }
+    if (o === 'scenes') redimensionner();
+  }
+  /* A-Frame calcule la taille de son canevas : il faut le prévenir quand l'onglet redevient visible. */
+  function redimensionner() { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); }
+  function compterPbs() {
+    var pbs = C.valider(etat.sc);
+    return { pbs: pbs, erreurs: pbs.filter(function (x) { return x.niveau === 'erreur'; }).length, avert: pbs.filter(function (x) { return x.niveau === 'avert'; }).length };
+  }
+  function rendreStatut() {
+    var st = $('#statut'), n = compterPbs(), nb = etat.sc.scenes.length;
+    vider(st);
+    st.appendChild(h('span', { text: etat.sc.titre || 'Sans titre' }));
+    st.appendChild(h('span', { 'class': 'badge neutre', text: nb + (nb > 1 ? ' scènes' : ' scène') }));
+    st.appendChild(h('span', { 'class': 'badge ok', text: '✓ Enregistré dans ce navigateur' }));
+    if (n.erreurs) st.appendChild(h('span', { 'class': 'badge error', style: 'cursor:pointer', text: n.erreurs + (n.erreurs > 1 ? ' erreurs' : ' erreur'), onclick: function () { changerOnglet('verification'); } }));
+    else st.appendChild(h('span', { 'class': 'badge ok', text: 'Aucune erreur' }));
+    if (n.avert) st.appendChild(h('span', { 'class': 'badge warn', style: 'cursor:pointer', text: n.avert + (n.avert > 1 ? ' avertissements' : ' avertissement'), onclick: function () { changerOnglet('verification'); } }));
+  }
+  function rendreOnglets() {
+    var t = $('#onglets');
+    vider(t);
+    ONGLETS.forEach(function (x) {
+      t.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(etat.onglet === x[0]), 'class': etat.onglet === x[0] ? 'active' : '', text: x[1], onclick: function () { changerOnglet(x[0]); } }));
+    });
+  }
+  function selectProgrammes(valeur, surChange) {
     var programmes = PROGRAMMES.slice();
     mes.liste.forEach(function (e) { var p = programmeDe(e.sc); if (programmes.indexOf(p) < 0) programmes.splice(programmes.length - 1, 0, p); });
-    var sel = h('select', { 'aria-label': 'Programme (DEP)', onchange: function (ev) {
-      choisirFiltre(ev.target.value);
+    var sel = h('select', { onchange: function (ev) { surChange(ev.target.value); } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
+    sel.value = valeur;
+    return sel;
+  }
+  /* Colonne de gauche, comme dans SimFP VR. */
+  function rendreScenarios() {
+    var c = $('#scenarios');
+    vider(c);
+    c.appendChild(h('h2', { text: 'Scénarios 360°' }));
+    c.appendChild(h('label', { 'class': 'filter' }, ['Programme (DEP)', selectProgrammes(filtre, function (p) {
+      choisirFiltre(p);
       var premier = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
       if (premier) ouvrirScenario(premier.id); else rendreScenarios();
-    } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
-    sel.value = filtre;
-    c.appendChild(h('label', { text: 'Programme (DEP)' }));
-    c.appendChild(sel);
-    var ul = h('ul', { 'class': 'liste-scenes', style: 'margin-top:10px' });
-    mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; }).forEach(function (e) {
-      ul.appendChild(h('li', {}, [h('button', { type: 'button', 'class': 'scenario' + (e.id === mes.courant ? ' courante' : ''), onclick: function () { ouvrirScenario(e.id); } }, [
-        h('strong', { text: e.sc.titre || 'Sans titre' }),
-        h('span', { 'class': 'doux', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · ' + dateCourte(e.modifie) })
-      ])]));
-    });
-    c.appendChild(ul);
-    if (!ul.firstChild) c.appendChild(h('p', { 'class': 'doux', text: 'Aucun scénario dans ce programme. Créez-en un, importez un fichier ou copiez-en un de la bibliothèque.' }));
-    c.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:10px; flex-wrap:wrap' }, [
-      h('button', { type: 'button', 'class': 'principal', text: '+ Nouveau', onclick: nouveau }),
-      h('button', { type: 'button', text: 'Importer', onclick: function () { $('#f-ouvrir').click(); } }),
-      h('button', { type: 'button', text: '📚 Bibliothèque', onclick: afficherBibliotheque })
-    ]));
-    var e = entreeCourante();
-    if (e) {
-      var ps = h('select', { 'aria-label': 'Programme de ce scénario', onchange: function (ev) {
-        e.sc.programme = ev.target.value === 'Autre programme' ? '' : ev.target.value;
-        choisirFiltre(programmeDe(e.sc)); sauver(); rafraichir();
-      } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
-      ps.value = programmeDe(e.sc);
-      c.appendChild(h('div', { 'class': 'carte' }, [
-        h('label', { text: 'Programme du scénario ouvert', style: 'margin-top:0' }), ps,
-        h('div', { 'class': 'ligne', style: 'margin-top:8px; flex-wrap:wrap' }, [
-          h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); fermerFenetre(); } }),
-          h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { supprimer(e); fermerFenetre(); } })
-        ])
+    })]));
+    var liste = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; });
+    liste.forEach(function (e) {
+      c.appendChild(h('div', { 'class': 'scenario-item' + (e.id === mes.courant ? ' active' : ''), onclick: function () { ouvrirScenario(e.id); } }, [
+        h('div', { 'class': 'title', text: e.sc.titre || 'Sans titre' }),
+        h('div', { 'class': 'meta', text: programmeDe(e.sc) }),
+        h('div', { 'class': 'meta', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
       ]));
+    });
+    if (!liste.length) c.appendChild(h('p', { 'class': 'muted small', text: 'Aucun scénario dans ce programme. Créez-en un avec « Nouveau », importez un fichier ou copiez-en un de la bibliothèque.' }));
+    c.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:8px' }, [
+      h('button', { type: 'button', text: '📚 Bibliothèque partagée', onclick: afficherBibliotheque }),
+      h('button', { type: 'button', text: 'Ajouter l’exemple', onclick: chargerExemple })
+    ]));
+    c.appendChild(h('p', { 'class': 'muted small rappel-partage' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
+      h('a', { href: '#', text: 'Voir tous mes scénarios…', onclick: function (ev) { ev.preventDefault(); afficherMes(); } })]));
+  }
+  function rendreOngletScenario() {
+    var o = $('#onglet-scenario'), sc = etat.sc, e = entreeCourante();
+    vider(o);
+    o.appendChild(h('label', { text: 'Titre', style: 'margin-top:0' }));
+    o.appendChild(h('input', { type: 'text', value: sc.titre, onchange: function (ev) { sc.titre = ev.target.value || 'Mon scénario'; sauver(); rafraichir(); } }));
+    o.appendChild(h('label', { text: 'Programme de formation (DEP)' }));
+    o.appendChild(selectProgrammes(programmeDe(sc), function (v) { sc.programme = v === 'Autre programme' ? '' : v; choisirFiltre(programmeDe(sc)); sauver(); rafraichir(); }));
+    o.appendChild(h('label', { text: 'Description (pour les collègues et la bibliothèque)' }));
+    o.appendChild(h('textarea', { value: sc.description || '', placeholder: 'Ex. : L’élève entre dans la chambre, repère le matériel et choisit la bonne première action.', onchange: function (ev) { sc.description = ev.target.value; sauver(); } }));
+    var nb = { navigation: 0, objet: 0, info: 0, question: 0 };
+    sc.scenes.forEach(function (s) { s.points.forEach(function (p) { nb[p.type]++; }); });
+    o.appendChild(h('div', { 'class': 'card' }, [
+      h('h2', { text: 'Contenu' }),
+      h('div', { 'class': 'muted', text: sc.scenes.length + ' scène(s) · ' + nb.navigation + ' passage(s) · ' + nb.objet + ' objet(s) à trouver · ' + nb.info + ' information(s) · ' + nb.question + ' question(s)' }),
+      h('div', { 'class': 'ligne', style: 'margin-top:12px' }, [
+        h('button', { type: 'button', 'class': 'primary', text: 'Modifier les scènes et les points →', onclick: function () { changerOnglet('scenes'); } }),
+        h('button', { type: 'button', text: '▶ Prévisualiser', onclick: function () { changerOnglet('apercu'); } })
+      ])
+    ]));
+    if (e) o.appendChild(h('div', { 'class': 'card' }, [
+      h('h2', { text: 'Gérer ce scénario' }),
+      h('div', { 'class': 'ligne' }, [
+        h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); fermerFenetre(); } }),
+        h('button', { type: 'button', text: 'Exporter (.zip)', onclick: exporter }),
+        h('button', { type: 'button', 'class': 'danger', text: 'Supprimer ce scénario', onclick: function () { supprimer(e); fermerFenetre(); } })
+      ])
+    ]));
+  }
+  function rendreVerification() {
+    var o = $('#onglet-verification'), n = compterPbs();
+    vider(o);
+    if (!n.pbs.length) { o.appendChild(h('p', { 'class': 'ok', text: '✔ Aucun problème détecté. Le scénario est prêt à être joué.' })); return; }
+    o.appendChild(h('p', { 'class': 'muted', text: 'Les erreurs (✘) empêchent de jouer le scénario. Cliquez sur une ligne pour aller à la scène.' }));
+    n.pbs.forEach(function (x) {
+      o.appendChild(h('div', { 'class': 'pb' + (x.niveau === 'avert' ? ' avert' : ''), text: (x.niveau === 'erreur' ? '✘ ' : '⚠ ') + x.message, onclick: function () { if (x.sceneId) { etat.sceneId = x.sceneId; etat.pointId = null; } changerOnglet('scenes'); } }));
+    });
+  }
+  function rendreBande() {
+    var b = $('#bande');
+    vider(b);
+    etat.sc.scenes.forEach(function (s) {
+      var m = s.media && medias[s.media.id], T = C.TYPES_MEDIA[s.mediaType];
+      var image = h('div', { 'class': 'image', text: !m ? 'Aucun média' : (T.video ? '🎬 Vidéo' : '') });
+      if (m && !T.video) image.style.backgroundImage = 'url("' + m.url + '")';
+      b.appendChild(h('button', { type: 'button', 'class': 'vignette' + (s.id === etat.sceneId ? ' active' : ''), onclick: function () { etat.sceneId = s.id; etat.pointId = null; etat.outil = null; rafraichir(); } }, [
+        image,
+        h('div', { 'class': 'nom' }, [s.nom, s.id === etat.sc.depart ? h('span', { 'class': 'pastille', text: 'départ' }) : null, s.fin ? h('span', { 'class': 'pastille', text: 'fin' }) : null]),
+        h('div', { 'class': 'meta', text: T.libelle + ' · ' + s.points.length + (s.points.length > 1 ? ' points' : ' point') })
+      ]));
+    });
+    b.appendChild(h('button', { type: 'button', 'class': 'vignette ajout', onclick: ajouterScene }, [h('span', { style: 'font-size:26px', text: '+' }), 'Ajouter une scène']));
+  }
+  function rendreVide() {
+    var v = $('#vide'), s = sceneActive();
+    var montrer = etat.mode === 'edit' && s && !(s.media && medias[s.media.id]);
+    v.hidden = !montrer;
+    $('#outils').style.display = montrer ? 'none' : '';
+    $('#astuce').hidden = !!montrer || etat.mode !== 'edit';
+    if (!montrer) return;
+    vider(v);
+    v.appendChild(h('div', { 'class': 'zone' }, [
+      h('div', { 'class': 'grand', text: '📷' }),
+      h('h2', { text: 'Ajoutez une photo ou une vidéo à « ' + s.nom + ' »', style: 'font-size:1.2em' }),
+      h('p', { text: 'Glissez un fichier ici, ou choisissez-le. Une photo 360° (format 2:1, prise avec une caméra 360° ou un téléphone en mode panorama 360°) est reconnue automatiquement. Une photo ou une vidéo ordinaire s’affiche comme un écran devant l’élève.' }),
+      h('button', { type: 'button', 'class': 'primary', text: 'Choisir une photo ou une vidéo…', onclick: function () { $('#f-media').click(); } })
+    ]));
+  }
+  function rendreOutils() {
+    var o = $('#outils'), a = $('#astuce');
+    vider(o);
+    if (etat.mode !== 'edit') return;
+    o.appendChild(h('span', { 'class': 'titre-outils', text: 'Ajouter :' }));
+    Object.keys(NOMS_OUTILS).forEach(function (t) {
+      o.appendChild(h('button', { type: 'button', 'class': etat.outil === t ? 'actif' : '', text: NOMS_OUTILS[t], onclick: function () { etat.outil = etat.outil === t ? null : t; rendreOutils(); } }));
+    });
+    if (etat.outil) a.textContent = etat.outil === 'deplacer' ? 'Cliquez dans l’image pour déplacer le point sélectionné.' : 'Cliquez dans l’image à l’endroit voulu pour placer : ' + NOMS_OUTILS[etat.outil];
+    else a.textContent = 'Glissez dans l’image pour regarder autour. Choisissez « Ajouter », puis cliquez dans l’image pour placer un point.';
+  }
+  function optionsScenes(selection, vide) {
+    var opts = [h('option', { value: '', text: vide })];
+    etat.sc.scenes.forEach(function (s) { opts.push(h('option', { value: s.id, text: s.nom })); });
+    var sel = h('select', {}, opts);
+    sel.value = selection || '';
+    return sel;
+  }
+  function rendreProprietes() {
+    var d = $('#proprietes');
+    vider(d);
+    var s = sceneActive(), p = pointActif();
+    if (!s) { d.appendChild(h('p', { 'class': 'muted', text: 'Ajoutez une scène pour commencer.' })); return; }
+    if (p) { d.appendChild(carteProprietesPoint(s, p)); return; }
+    d.appendChild(h('h2', { text: 'Scène « ' + s.nom + ' »' }));
+    d.appendChild(h('label', { text: 'Nom de la scène', style: 'margin-top:0' }));
+    d.appendChild(h('input', { type: 'text', value: s.nom, onchange: function (e) { s.nom = e.target.value || 'Scène'; sauver(); rafraichir(); } }));
+    d.appendChild(h('label', { text: 'Média' }));
+    d.appendChild(h('div', { 'class': 'ligne' }, [
+      h('span', { 'class': 'muted small', style: 'flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap', text: s.media ? s.media.nom : 'aucun' }),
+      h('button', { type: 'button', text: s.media ? 'Remplacer…' : 'Choisir…', onclick: function () { $('#f-media').click(); } })
+    ]));
+    d.appendChild(h('label', { text: 'Affichage' }));
+    var sel = h('select', { onchange: function (e) { s.mediaType = e.target.value; sauver(); rafraichir(); } },
+      Object.keys(C.TYPES_MEDIA).map(function (k) { return h('option', { value: k, text: C.TYPES_MEDIA[k].libelle }); }));
+    sel.value = s.mediaType;
+    d.appendChild(sel);
+    d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.id === etat.sc.depart, onchange: function () { etat.sc.depart = s.id; sauver(); rafraichir(); } }), 'Scène de départ']));
+    d.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.fin, onchange: function (e) { s.fin = e.target.checked; sauver(); rafraichir(); } }), 'Scène de fin (affiche le résultat)']));
+    d.appendChild(h('h2', { text: 'Points de la scène', style: 'margin-top:16px' }));
+    if (!s.points.length) d.appendChild(h('p', { 'class': 'muted small', text: 'Aucun point. Choisissez « Ajouter » au-dessus de l’image, puis cliquez dans l’image.' }));
+    s.points.forEach(function (q) {
+      d.appendChild(h('button', { type: 'button', 'class': 'point', onclick: function () { etat.pointId = q.id; etat.outil = null; rafraichir(); } }, [
+        h('span', { 'class': 'puce', style: 'background:' + COULEURS[q.type] }), (q.libelle || '(sans nom)'), h('span', { 'class': 'muted small', style: 'margin-left:auto', text: C.TYPES_POINT[q.type].split(' ')[0] })
+      ]));
+    });
+    d.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:14px' }, [
+      h('button', { type: 'button', 'class': 'danger', text: 'Supprimer la scène', onclick: function () {
+        if (!confirm('Supprimer la scène « ' + s.nom + ' » ?')) return;
+        C.supprimerScene(etat.sc, s.id);
+        mediasInutilises();
+        etat.sceneId = etat.sc.scenes.length ? etat.sc.scenes[0].id : null;
+        etat.pointId = null;
+        sauver();
+        rafraichir();
+      } })
+    ]));
+  }
+  function carteProprietesPoint(s, p) {
+    var carte = h('div', {});
+    carte.appendChild(h('button', { type: 'button', text: '← Scène « ' + s.nom + ' »', style: 'margin-bottom:10px', onclick: function () { etat.pointId = null; etat.outil = null; rafraichir(); } }));
+    carte.appendChild(h('h2', {}, [h('span', { 'class': 'puce', style: 'display:inline-block; margin-right:6px; background:' + COULEURS[p.type] }), C.TYPES_POINT[p.type]]));
+    carte.appendChild(h('label', { text: 'Nom affiché', style: 'margin-top:0' }));
+    carte.appendChild(h('input', { type: 'text', value: p.libelle, onchange: function (e) { p.libelle = e.target.value; sauver(); rafraichir(); } }));
+    if (p.type === 'navigation') {
+      carte.appendChild(h('label', { text: 'Mène à la scène' }));
+      var sel = optionsScenes(p.cible, '— choisir —');
+      sel.addEventListener('change', function (e) { p.cible = e.target.value || null; sauver(); rafraichir(); });
+      carte.appendChild(sel);
+      carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.verrou, onchange: function (e) { p.verrou = e.target.checked; sauver(); } }), 'Verrouillé tant que les objets requis ne sont pas trouvés']));
+    } else if (p.type === 'objet') {
+      carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.requis, onchange: function (e) { p.requis = e.target.checked; sauver(); rafraichir(); } }), 'Objet requis (compté dans la scène)']));
+      carte.appendChild(h('label', { text: 'Message quand l’élève le trouve' }));
+      carte.appendChild(h('input', { type: 'text', value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
+    } else if (p.type === 'info') {
+      carte.appendChild(h('label', { text: 'Texte affiché' }));
+      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
+    } else if (p.type === 'question') {
+      carte.appendChild(h('label', { text: 'Énoncé de la question' }));
+      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); rafraichir(); } }));
+      p.choix.forEach(function (c, i) {
+        var sc = optionsScenes(c.cible, 'Rester dans cette scène');
+        sc.addEventListener('change', function (e) { c.cible = e.target.value || null; sauver(); rafraichir(); });
+        carte.appendChild(h('div', { 'class': 'choix' }, [
+          h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap' }, [
+            h('input', { type: 'text', value: c.texte, 'aria-label': 'Choix ' + (i + 1), onchange: function (e) { c.texte = e.target.value; sauver(); rafraichir(); } }),
+            h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Supprimer ce choix', onclick: function () { p.choix.splice(i, 1); sauver(); rafraichir(); } })
+          ]),
+          h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: c.correct, onchange: function (e) { c.correct = e.target.checked; sauver(); rafraichir(); } }), 'Bonne réponse']),
+          h('label', { text: 'Si l’élève choisit ceci, aller à…' }),
+          sc,
+          h('label', { text: 'Rétroaction' }),
+          h('input', { type: 'text', value: c.retro, placeholder: 'Ex. : Exact, on se lave d’abord les mains.', onchange: function (e) { c.retro = e.target.value; sauver(); } })
+        ]));
+      });
+      carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
     }
-    c.appendChild(h('p', { 'class': 'doux petit' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
-      h('a', { href: '#', text: 'Tout gérer ou tout exporter…', onclick: function (ev) { ev.preventDefault(); afficherMes(); } })]));
+    carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:14px' }, [
+      h('button', { type: 'button', 'class': etat.outil === 'deplacer' ? 'actif' : '', text: 'Déplacer dans l’image', onclick: function () { etat.outil = etat.outil === 'deplacer' ? null : 'deplacer'; rendreOutils(); rendreProprietes(); } }),
+      h('button', { type: 'button', 'class': 'danger', text: 'Supprimer le point', onclick: function () { s.points = s.points.filter(function (q) { return q.id !== p.id; }); etat.pointId = null; sauver(); rafraichir(); } })
+    ]));
+    return carte;
+  }
+  function afficherProblemes(pbs, bloquant) {
+    var z = $('#problemes');
+    vider(z);
+    z.appendChild(h('div', {}, [
+      h('h2', { text: bloquant ? 'Impossible de jouer pour l’instant' : 'Vérification' }),
+      h('p', { 'class': 'muted', text: 'Corrigez les erreurs (✘) pour lancer le scénario.' })
+    ].concat(pbs.map(function (x) { return h('div', { 'class': 'pb' + (x.niveau === 'avert' ? ' avert' : ''), text: (x.niveau === 'erreur' ? '✘ ' : '⚠ ') + x.message }); }),
+    [h('div', { 'class': 'ligne', style: 'margin-top:12px' }, [
+      h('button', { type: 'button', 'class': 'primary', text: 'Fermer', onclick: function () { z.hidden = true; } })
+    ])])));
+    z.hidden = false;
   }
 
   /* Page élève : le scénario ouvert, dans un nouvel onglet, sans outils d'édition. */
   function ouvrirPageWeb() {
     var pbs = C.valider(etat.sc);
     if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, true); return; }
-    ecrireListe();
+    clearTimeout(minuterie); ecrireListe();
     window.open('./scenarios.html?jouer=' + encodeURIComponent(mes.courant), '_blank', 'noopener');
   }
   function lienEleves(fichier) { return location.href.split(/[?#]/)[0] + '?jouer=' + encodeURIComponent('biblio:' + fichier); }
@@ -521,147 +731,6 @@
     } else echec('Aucun scénario indiqué.');
   }
 
-  function rendreOutils() {
-    var o = $('#outils'), a = $('#astuce');
-    vider(o);
-    if (etat.mode !== 'edit') { a.hidden = true; return; }
-    a.hidden = false;
-    Object.keys(NOMS_OUTILS).forEach(function (t) {
-      o.appendChild(h('button', { type: 'button', 'class': etat.outil === t ? 'actif' : '', text: NOMS_OUTILS[t], onclick: function () { etat.outil = etat.outil === t ? null : t; rendreOutils(); } }));
-    });
-    if (etat.outil) a.textContent = etat.outil === 'deplacer' ? 'Cliquez dans l’image pour déplacer le point sélectionné.' : 'Cliquez dans l’image pour placer : ' + NOMS_OUTILS[etat.outil];
-    else a.textContent = 'Glissez pour regarder autour. Choisissez un outil, puis cliquez dans l’image pour placer un point.';
-  }
-  function optionsScenes(selection, vide) {
-    var opts = [h('option', { value: '', text: vide })];
-    etat.sc.scenes.forEach(function (s) { opts.push(h('option', { value: s.id, text: s.nom, selected: s.id === selection })); });
-    var sel = h('select', {}, opts);
-    sel.value = selection || '';
-    return sel;
-  }
-  function rendreGauche() {
-    var g = $('#gauche');
-    vider(g);
-    g.appendChild(h('h2', { text: 'Scènes' }));
-    var ul = h('ul', { 'class': 'liste-scenes' });
-    etat.sc.scenes.forEach(function (s) {
-      var etiq = [s.nom];
-      var b = h('button', { type: 'button', 'class': s.id === etat.sceneId ? 'courante' : '', onclick: function () { etat.sceneId = s.id; etat.pointId = null; etat.outil = null; rafraichir(); } }, [
-        etiq[0],
-        s.id === etat.sc.depart ? h('span', { 'class': 'pastille', text: 'départ' }) : null,
-        s.fin ? h('span', { 'class': 'pastille', text: 'fin' }) : null
-      ]);
-      ul.appendChild(h('li', {}, [b]));
-    });
-    g.appendChild(ul);
-    g.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:8px' }, [
-      h('button', { type: 'button', 'class': 'principal', text: '+ Ajouter une scène', onclick: ajouterScene })
-    ]));
-    var s = sceneActive();
-    if (s) {
-      g.appendChild(h('div', { 'class': 'carte' }, [
-        h('label', { text: 'Nom de la scène', style: 'margin-top:0' }),
-        h('input', { type: 'text', value: s.nom, onchange: function (e) { s.nom = e.target.value || 'Scène'; sauver(); rafraichir(); } }),
-        h('label', { text: 'Type de média' }),
-        (function () {
-          var sel = h('select', { onchange: function (e) { s.mediaType = e.target.value; sauver(); rafraichir(); } },
-            Object.keys(C.TYPES_MEDIA).map(function (k) { return h('option', { value: k, text: C.TYPES_MEDIA[k].libelle }); }));
-          sel.value = s.mediaType;
-          return sel;
-        })(),
-        h('label', { text: s.media ? 'Média : ' + s.media.nom : 'Média (aucun)' }),
-        h('input', { type: 'file', accept: 'image/*,video/*', onchange: function (e) { choisirMedia(s, e.target.files[0]); } }),
-        h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.id === etat.sc.depart, onchange: function () { etat.sc.depart = s.id; sauver(); rafraichir(); } }), 'Scène de départ']),
-        h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: s.fin, onchange: function (e) { s.fin = e.target.checked; sauver(); rafraichir(); } }), 'Scène de fin (affiche le résultat)']),
-        h('button', { type: 'button', 'class': 'danger', text: 'Supprimer la scène', onclick: function () {
-          if (!confirm('Supprimer la scène « ' + s.nom + ' » ?')) return;
-          C.supprimerScene(etat.sc, s.id);
-          mediasInutilises();
-          etat.sceneId = etat.sc.scenes.length ? etat.sc.scenes[0].id : null;
-          etat.pointId = null;
-          sauver();
-          rafraichir();
-        } })
-      ]));
-    }
-    var pbs = C.valider(etat.sc);
-    var bloc = h('div', { 'class': 'carte' }, [h('h2', { text: 'Vérification' })]);
-    if (!pbs.length) bloc.appendChild(h('div', { 'class': 'ok', text: '✔ Aucun problème détecté' }));
-    pbs.forEach(function (x) {
-      bloc.appendChild(h('div', { 'class': 'pb' + (x.niveau === 'avert' ? ' avert' : ''), text: (x.niveau === 'erreur' ? '✘ ' : '⚠ ') + x.message, onclick: function () { if (x.sceneId) { etat.sceneId = x.sceneId; etat.pointId = null; rafraichir(); } } }));
-    });
-    g.appendChild(bloc);
-  }
-  function rendreDroite() {
-    var d = $('#droite');
-    vider(d);
-    var s = sceneActive(), p = pointActif();
-    if (!s) { d.appendChild(h('p', { 'class': 'doux', text: 'Ajoutez une scène pour commencer.' })); return; }
-    d.appendChild(h('h2', { text: 'Points de « ' + s.nom + ' »' }));
-    if (!s.points.length) d.appendChild(h('p', { 'class': 'doux', text: 'Aucun point. Choisissez un outil au-dessus de l’image, puis cliquez dans l’image.' }));
-    var ul = h('ul', { 'class': 'liste-scenes' });
-    s.points.forEach(function (q) {
-      ul.appendChild(h('li', {}, [h('button', { type: 'button', 'class': q.id === etat.pointId ? 'courante' : '', text: NOMS_OUTILS[q.type].split(' ')[0] + ' ' + (q.libelle || '(sans nom)'), onclick: function () { etat.pointId = q.id; etat.outil = null; rafraichir(); } })]));
-    });
-    d.appendChild(ul);
-    if (!p) return;
-    var carte = h('div', { 'class': 'carte' });
-    carte.appendChild(h('div', { 'class': 'doux', text: C.TYPES_POINT[p.type] }));
-    carte.appendChild(h('label', { text: 'Nom affiché' }));
-    carte.appendChild(h('input', { type: 'text', value: p.libelle, onchange: function (e) { p.libelle = e.target.value; sauver(); rafraichir(); } }));
-    if (p.type === 'navigation') {
-      carte.appendChild(h('label', { text: 'Mène à la scène' }));
-      var sel = optionsScenes(p.cible, '— choisir —');
-      sel.addEventListener('change', function (e) { p.cible = e.target.value || null; sauver(); rafraichir(); });
-      carte.appendChild(sel);
-      carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.verrou, onchange: function (e) { p.verrou = e.target.checked; sauver(); } }), 'Verrouillé tant que les objets requis ne sont pas trouvés']));
-    } else if (p.type === 'objet') {
-      carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.requis, onchange: function (e) { p.requis = e.target.checked; sauver(); rafraichir(); } }), 'Objet requis (compté dans la scène)']));
-      carte.appendChild(h('label', { text: 'Message quand l’élève le trouve' }));
-      carte.appendChild(h('input', { type: 'text', value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
-    } else if (p.type === 'info') {
-      carte.appendChild(h('label', { text: 'Texte affiché' }));
-      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
-    } else if (p.type === 'question') {
-      carte.appendChild(h('label', { text: 'Énoncé de la question' }));
-      carte.appendChild(h('textarea', { value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); rafraichir(); } }));
-      p.choix.forEach(function (c, i) {
-        var sc = optionsScenes(c.cible, 'Rester dans cette scène');
-        sc.addEventListener('change', function (e) { c.cible = e.target.value || null; sauver(); rafraichir(); });
-        carte.appendChild(h('div', { 'class': 'carte' }, [
-          h('div', { 'class': 'ligne' }, [
-            h('input', { type: 'text', value: c.texte, 'aria-label': 'Choix ' + (i + 1), onchange: function (e) { c.texte = e.target.value; sauver(); rafraichir(); } }),
-            h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Supprimer ce choix', onclick: function () { p.choix.splice(i, 1); sauver(); rafraichir(); } })
-          ]),
-          h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: c.correct, onchange: function (e) { c.correct = e.target.checked; sauver(); rafraichir(); } }), 'Bonne réponse']),
-          h('label', { text: 'Si l’élève choisit ceci, aller à…' }),
-          sc,
-          h('label', { text: 'Rétroaction' }),
-          h('input', { type: 'text', value: c.retro, placeholder: 'Ex. : Exact, on se lave d’abord les mains.', onchange: function (e) { c.retro = e.target.value; sauver(); } })
-        ]));
-      });
-      carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
-    }
-    carte.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:10px' }, [
-      h('button', { type: 'button', 'class': etat.outil === 'deplacer' ? 'actif' : '', text: 'Déplacer', onclick: function () { etat.outil = etat.outil === 'deplacer' ? null : 'deplacer'; rendreOutils(); rendreDroite(); } }),
-      h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { s.points = s.points.filter(function (q) { return q.id !== p.id; }); etat.pointId = null; sauver(); rafraichir(); } })
-    ]));
-    d.appendChild(carte);
-  }
-  function afficherProblemes(pbs, bloquant) {
-    var z = $('#problemes');
-    vider(z);
-    z.appendChild(h('div', {}, [
-      h('h2', { text: bloquant ? 'Impossible de jouer pour l’instant' : 'Vérification' }),
-      h('p', { 'class': 'doux', text: 'Corrigez les erreurs (✘) pour lancer le scénario.' })
-    ].concat(pbs.map(function (x) { return h('div', { 'class': 'pb' + (x.niveau === 'avert' ? ' avert' : ''), text: (x.niveau === 'erreur' ? '✘ ' : '⚠ ') + x.message }); }),
-    [h('div', { 'class': 'ligne', style: 'margin-top:12px' }, [
-      h('button', { type: 'button', text: 'Fermer', onclick: function () { z.hidden = true; } }),
-      bloquant && !pbs.some(function (x) { return x.niveau === 'erreur'; }) ? h('button', { type: 'button', 'class': 'principal', text: 'Jouer quand même', onclick: function () { z.hidden = true; jouer(); } }) : null
-    ])])));
-    z.hidden = false;
-  }
-
   /* ---------- Médias ---------- */
   function ajouterScene() {
     var s = C.nouvelleScene('Scène ' + (etat.sc.scenes.length + 1));
@@ -672,19 +741,32 @@
     sauver();
     rafraichir();
   }
+  /* Dimensions d'une image ou d'une vidéo, pour reconnaître le 360° (rapport 2:1). */
+  function dimensions(fichier, video_) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(fichier), el;
+      var fin = function (w, hh) { URL.revokeObjectURL(url); ok({ w: w || 0, h: hh || 0 }); };
+      if (video_) { el = document.createElement('video'); el.preload = 'metadata'; el.onloadedmetadata = function () { fin(el.videoWidth, el.videoHeight); }; el.onerror = function () { fin(0, 0); }; }
+      else { el = new Image(); el.onload = function () { fin(el.naturalWidth, el.naturalHeight); }; el.onerror = function () { fin(0, 0); }; }
+      el.src = url;
+    });
+  }
   function choisirMedia(scene, fichier) {
-    if (!fichier) return;
+    if (!fichier || !scene) return;
     var video_ = /^video\//.test(fichier.type), image = /^image\//.test(fichier.type);
     if (!video_ && !image) { message('Ce fichier n’est ni une image ni une vidéo.'); return; }
-    var sphere = C.TYPES_MEDIA[scene.mediaType].sphere;
-    scene.mediaType = video_ ? (sphere ? 'video360' : 'video') : (sphere ? 'photo360' : 'photo');
     var ancien = scene.media && scene.media.id;
     var id = 'm' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
-    enregistrerMedia(id, fichier).then(function () {
-      scene.media = { id: id, nom: fichier.name, mime: fichier.type };
-      if (ancien) mediasInutilises();
-      sauver();
-      rafraichir();
+    dimensions(fichier, video_).then(function (d) {
+      var r = d.h ? d.w / d.h : 0, sphere = r > 1.9 && r < 2.1;
+      scene.mediaType = video_ ? (sphere ? 'video360' : 'video') : (sphere ? 'photo360' : 'photo');
+      return enregistrerMedia(id, fichier).then(function () {
+        scene.media = { id: id, nom: fichier.name, mime: fichier.type };
+        if (ancien) mediasInutilises();
+        sauver();
+        rafraichir();
+        message(sphere ? 'Média 360° ajouté : glissez dans l’image pour regarder autour.' : 'Média ajouté : il s’affiche comme un écran devant l’élève. (Pas au format 2:1 d’une photo 360°.)');
+      });
     });
   }
 
@@ -832,7 +914,8 @@
     if (!LECTURE) choisirFiltre(programmeDe(e.sc));
     etat.sceneId = C.trouverScene(e.sc, e.sc.depart) ? e.sc.depart : (e.sc.scenes[0] ? e.sc.scenes[0].id : null);
     etat.pointId = null; etat.outil = null; etat.cleSupport = null;
-    $('#titre').value = e.sc.titre;
+    if (etat.onglet === 'apercu') etat.onglet = 'scenes';
+    if (!e.sc.scenes.some(function (x) { return x.media; }) && etat.onglet !== 'scenario') etat.onglet = 'scenes';
     if (!e.sc.scenes.length) ajouterScene(); else { ecrireListe(); rafraichir(); }
     majBoutonMes();
   }
@@ -870,13 +953,13 @@
   function afficherMes() {
     var lignes = mes.liste.slice().sort(function (a, b) { return b.modifie - a.modifie; }).map(function (e) {
       var courant = e.id === mes.courant;
-      return h('div', { 'class': 'carte rangee' + (courant ? ' courante' : '') }, [
+      return h('div', { 'class': 'rangee' + (courant ? ' courante' : '') }, [
         h('div', { 'class': 'infos' }, [
           h('strong', { text: e.sc.titre || 'Sans titre' }),
-          h('div', { 'class': 'doux', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
+          h('div', { 'class': 'muted', text: e.sc.scenes.length + (e.sc.scenes.length > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie) })
         ]),
         h('div', { 'class': 'ligne' }, [
-          courant ? h('span', { 'class': 'pastille', text: 'ouvert' }) : h('button', { type: 'button', 'class': 'principal', text: 'Ouvrir', onclick: function () { ouvrirScenario(e.id); fermerFenetre(); } }),
+          courant ? h('span', { 'class': 'pastille', text: 'ouvert' }) : h('button', { type: 'button', 'class': 'primary', text: 'Ouvrir', onclick: function () { ouvrirScenario(e.id); fermerFenetre(); } }),
           h('button', { type: 'button', text: 'Dupliquer', onclick: function () { dupliquer(e); } }),
           h('button', { type: 'button', text: 'Exporter', onclick: function () { exporterScenario(e.sc); } }),
           h('button', { type: 'button', 'class': 'danger', text: 'Supprimer', onclick: function () { supprimer(e); } })
@@ -884,9 +967,9 @@
       ]);
     });
     fenetre('Mes scénarios 360°', [
-      h('p', { 'class': 'doux', text: 'Vos scénarios sont enregistrés dans ce navigateur, sur cet appareil. Pour les garder ou les donner à un collègue, exportez-les (.zip).' })
+      h('p', { 'class': 'muted', text: 'Vos scénarios sont enregistrés dans ce navigateur, sur cet appareil. Pour les garder ou les donner à un collègue, exportez-les (.zip).' })
     ].concat(lignes), [
-      h('button', { type: 'button', 'class': 'principal', text: '+ Nouveau scénario', onclick: nouveau }),
+      h('button', { type: 'button', 'class': 'primary', text: '+ Nouveau scénario', onclick: nouveau }),
       h('button', { type: 'button', text: 'Ouvrir un fichier (.zip)', onclick: function () { $('#f-ouvrir').click(); } }),
       h('button', { type: 'button', text: 'Tout exporter', onclick: toutExporter }),
       h('button', { type: 'button', text: 'Ajouter l’exemple', onclick: function () { fermerFenetre(); chargerExemple(); } }),
@@ -899,21 +982,21 @@
   var COURRIEL_BIBLIO = 'jean-francois.meunier@recit.gouv.qc.ca';
   function taille(o) { return o > 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
   function afficherBibliotheque() {
-    fenetre('Bibliothèque partagée', [h('p', { 'class': 'doux', text: 'Chargement…' })], [h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
+    fenetre('Bibliothèque partagée', [h('p', { 'class': 'muted', text: 'Chargement…' })], [h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
     fetch('./bibliotheque-360/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (liste) {
       liste.sort(function (a, b) { return ((a.programme || 'Autre programme') === filtre ? 0 : 1) - ((b.programme || 'Autre programme') === filtre ? 0 : 1) || String(a.titre).localeCompare(b.titre, 'fr'); });
       var cartes = liste.map(function (x) {
-        return h('div', { 'class': 'carte rangee' }, [
+        return h('div', { 'class': 'rangee' }, [
           h('div', { 'class': 'infos' }, [
             h('strong', { text: x.titre }),
-            h('div', { 'class': 'doux', text: (x.programme || 'Autre programme') + ' · ' + x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) })
+            h('div', { 'class': 'muted', text: (x.programme || 'Autre programme') + ' · ' + x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) })
           ]),
           h('button', { type: 'button', text: '🔗 Lien pour les élèves', title: 'Copier l’adresse à donner aux élèves : le scénario s’ouvre directement en mode élève, sur n’importe quel appareil', onclick: function () {
             var url = lienEleves(x.fichier);
             (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { message('Lien copié : collez-le dans Teams, Moodle ou un courriel.'); })
               .catch(function () { window.prompt('Lien à donner aux élèves :', url); });
           } }),
-          h('button', { type: 'button', 'class': 'principal', text: 'Copier dans mes scénarios', onclick: function (ev) {
+          h('button', { type: 'button', 'class': 'primary', text: 'Copier dans mes scénarios', onclick: function (ev) {
             var b = ev.target; b.disabled = true; b.textContent = 'Téléchargement…';
             fetch('./bibliotheque-360/' + encodeURIComponent(x.fichier)).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable dans la bibliothèque.'); return r.arrayBuffer(); })
               .then(function (buf) { return importerOctets(new Uint8Array(buf)); })
@@ -923,7 +1006,7 @@
         ]);
       });
       fenetre('Bibliothèque partagée', [
-        h('p', { 'class': 'doux', text: 'Scénarios 360° partagés entre les enseignants. Copiez-en un pour l’adapter : votre copie est à vous, l’original ne change pas. Le « Lien pour les élèves » ouvre le scénario en mode élève, sur n’importe quel appareil.' })
+        h('p', { 'class': 'muted', text: 'Scénarios 360° partagés entre les enseignants. Copiez-en un pour l’adapter : votre copie est à vous, l’original ne change pas. Le « Lien pour les élèves » ouvre le scénario en mode élève, sur n’importe quel appareil.' })
       ].concat(cartes.length ? cartes : [h('p', { text: 'La bibliothèque est vide pour l’instant. Proposez le premier scénario !' })]), [
         h('button', { type: 'button', text: '📤 Proposer le scénario ouvert', onclick: proposer }),
         h('span', { 'class': 'espace' }),
@@ -956,14 +1039,39 @@
     var dx = 0, dy = 0;
     window.addEventListener('pointerdown', function (e) { dx = e.clientX; dy = e.clientY; etat.glisse = false; }, true);
     window.addEventListener('pointerup', function (e) { etat.glisse = Math.abs(e.clientX - dx) + Math.abs(e.clientY - dy) > 6; }, true);
-    $('#titre').addEventListener('change', function (e) { etat.sc.titre = e.target.value || 'Mon scénario'; sauver(); });
     $('#b-importer').addEventListener('click', function () { $('#f-ouvrir').click(); });
-    $('#b-nouveau').addEventListener('click', nouveau);
-    $('#b-jouer').addEventListener('click', jouer);
-    $('#b-editer').addEventListener('click', editer);
+    $('#b-nouveau').addEventListener('click', function () { nouveau(); etat.onglet = 'scenario'; rafraichir(); });
     $('#b-export').addEventListener('click', exporter);
+    $('#b-proposer').addEventListener('click', proposer);
+    $('#b-tout').addEventListener('click', toutExporter);
     $('#b-web').addEventListener('click', ouvrirPageWeb);
-    $('#b-recommencer').addEventListener('click', function () { if (etat.session) { etat.session = C.creerSession(etat.sc); apresDeplacement(); } });
+    $('#b-ouvrir-eleve').addEventListener('click', function () { $('#f-ouvrir').click(); });
+    var recommencer = function () { if (etat.session) { fermerDialogue(); etat.session = C.creerSession(etat.sc); apresDeplacement(); } };
+    $('#b-recommencer').addEventListener('click', recommencer);
+    $('#b-recommencer-apercu').addEventListener('click', recommencer);
+    $('#f-media').addEventListener('change', function (e) { choisirMedia(sceneActive(), e.target.files[0]); e.target.value = ''; });
+    // Glisser-déposer une photo ou une vidéo sur l'image
+    var centre = $('#centre');
+    centre.addEventListener('dragover', function (e) { if (etat.mode !== 'edit') return; e.preventDefault(); $('#vide').classList.add('survol'); });
+    centre.addEventListener('dragleave', function () { $('#vide').classList.remove('survol'); });
+    centre.addEventListener('drop', function (e) {
+      if (etat.mode !== 'edit') return;
+      e.preventDefault(); $('#vide').classList.remove('survol');
+      var f = e.dataTransfer && e.dataTransfer.files[0];
+      if (f) choisirMedia(sceneActive(), f);
+    });
+    // Thème partagé avec l'éditeur SimFP VR
+    var themeActuel = function () { try { var t = localStorage.getItem('simfp.theme'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };
+    var majTheme = function () { var t = themeActuel(); document.querySelectorAll('[data-theme-choix]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeChoix === t)); }); };
+    document.querySelectorAll('[data-theme-choix]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.dataset.themeChoix;
+        if (t === 'auto') { document.documentElement.removeAttribute('data-theme'); try { localStorage.removeItem('simfp.theme'); } catch (e) { /* aucun */ } }
+        else { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('simfp.theme', t); } catch (e) { /* aucun */ } }
+        majTheme();
+      });
+    });
+    majTheme();
     $('#f-ouvrir').addEventListener('change', function (e) {
       var f = e.target.files[0]; e.target.value = '';
       if (!f) return;
