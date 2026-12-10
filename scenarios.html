@@ -147,6 +147,9 @@
       #proprietes .point.active { border-color: var(--accent); background: var(--soft); }
       .puce { width: 12px; height: 12px; border-radius: 50%; flex: none; }
       .choix { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: var(--bg); }
+      .replique { border-left: 4px solid #4fd1a5; }
+      .replique.hors-chemin { border-left-color: #e0a13a; }
+      .reponse { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
       #outils { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; background: rgba(20,30,38,.88); border-radius: 12px; padding: 6px; flex-wrap: wrap; justify-content: center; max-width: 94%; }
       #outils button { background: #2c3842; color: #e6edf3; border-color: #3a4855; }
       #outils button.actif { background: #4aa3ff; color: #0b1620; border-color: #4aa3ff; }
@@ -280,7 +283,7 @@
     <div id="toast" role="status" hidden></div>
     <div id="problemes" role="dialog" aria-modal="true" hidden></div>
     <div id="fenetre" role="dialog" aria-modal="true" hidden></div>
-    <script src="./scenarios-core.js?v=80474c553a"></script>
-    <script src="./scenarios-app.js?v=c2d7079bc3"></script>
+    <script src="./scenarios-core.js?v=5cfe857282"></script>
+    <script src="./scenarios-app.js?v=2e1fedbdee"></script>
   </body>
 </html>

@@ -17,7 +17,8 @@
     navigation: 'Passage vers une autre scène',
     objet: 'Objet à trouver',
     info: 'Information',
-    question: 'Question'
+    question: 'Question',
+    personnage: 'Personnage (dialogue)'
   };
 
   function genId(prefixe) {
@@ -43,8 +44,24 @@
     else if (type === 'question') {
       p.libelle = 'Question'; p.texte = '';
       p.choix = [nouveauChoix('Réponse A', true), nouveauChoix('Réponse B', false)];
+    } else if (type === 'personnage') {
+      p.libelle = 'Personnage'; p.nom = ''; p.voix = true; p.micro = false;
+      var r1 = nouvelleReplique('Bonjour… je ne sais pas trop par où commencer.'), r2 = nouvelleReplique('Merci, c’est gentil de prendre le temps.');
+      r1.reponses = [nouvelleReponse('Prenez votre temps. Qu’est-ce qui vous amène aujourd’hui?', true, r2.id), nouvelleReponse('Je suis pressé, allez droit au but.', false, '=')];
+      r1.reponses[1].retro = 'Commence par mettre la personne à l’aise et pose une question ouverte.';
+      r2.reponses = [nouvelleReponse('Je vous écoute.', true, null)];
+      p.repliques = [r1, r2];
     } else throw new Error('Type de point inconnu : ' + type);
     return p;
+  }
+  /* Personnage : des répliques ; chaque réponse de l'élève mène à une autre réplique (suite = id),
+   * fait réessayer la même réplique (suite = '=') ou termine la conversation (suite = null, puis cible facultative). */
+  function nouvelleReplique(texte) { return { id: genId('r'), texte: texte || '', audio: null, reponses: [] }; }
+  function nouvelleReponse(texte, correct, suite) { return { texte: texte || '', correct: !!correct, retro: '', suite: suite === undefined ? null : suite, cible: null }; }
+  function trouverReplique(p, id) {
+    var l = (p && p.repliques) || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+    return null;
   }
   function trouverScene(sc, id) {
     for (var i = 0; i < sc.scenes.length; i++) if (sc.scenes[i].id === id) return sc.scenes[i];
@@ -62,6 +79,7 @@
       s.points.forEach(function (p) {
         if (p.cible === id) p.cible = null;
         (p.choix || []).forEach(function (c) { if (c.cible === id) c.cible = null; });
+        (p.repliques || []).forEach(function (r) { r.reponses.forEach(function (c) { if (c.cible === id) c.cible = null; }); });
       });
     });
   }
@@ -72,7 +90,7 @@
     var r = [];
     sc.scenes.forEach(function (s) {
       r.push([s, 'media'], [s, 'audio']);
-      s.points.forEach(function (p) { r.push([p, 'audio']); });
+      s.points.forEach(function (p) { r.push([p, 'audio']); (p.repliques || []).forEach(function (q) { r.push([q, 'audio']); }); });
     });
     return r.filter(function (x) { return x[0][x[1]]; });
   }
@@ -100,7 +118,7 @@
   }
   /* ---------- Langues : le français est l'original, l'enseignant ajoute des traductions ---------- */
   var LANGUES = { fr: 'Français', en: 'English', es: 'Español' };
-  var CHAMPS_TRADUITS = { scenario: ['titre', 'description'], scene: ['nom'], point: ['libelle', 'texte'], choix: ['texte', 'retro'] };
+  var CHAMPS_TRADUITS = { scenario: ['titre', 'description'], scene: ['nom'], point: ['libelle', 'texte', 'nom'], choix: ['texte', 'retro'], replique: ['texte'] };
   function i18nPropre(brut, champs) {
     if (!brut || typeof brut !== 'object') return null;
     var r = {};
@@ -126,6 +144,7 @@
       s.points.forEach(function (p) {
         ajout(p, p.type === 'navigation' ? ['libelle'] : CHAMPS_TRADUITS.point);
         (p.choix || []).forEach(function (c) { ajout(c, CHAMPS_TRADUITS.choix); });
+        (p.repliques || []).forEach(function (r) { ajout(r, CHAMPS_TRADUITS.replique); r.reponses.forEach(function (c) { ajout(c, CHAMPS_TRADUITS.choix); }); });
       });
     });
     return l;
@@ -176,6 +195,24 @@
             return ch;
           });
         }
+        if (p.type === 'personnage') {
+          q.nom = String(p.nom || ''); q.voix = p.voix !== false; q.micro = !!p.micro;
+          q.repliques = (Array.isArray(p.repliques) ? p.repliques : []).map(function (r) {
+            var n2 = nouvelleReplique(String(r.texte || ''));
+            n2.id = String(r.id || n2.id);
+            n2.audio = refMedia(r.audio);
+            var i18nR = i18nPropre(r.i18n, CHAMPS_TRADUITS.replique); if (i18nR) n2.i18n = i18nR;
+            n2.reponses = (Array.isArray(r.reponses) ? r.reponses : []).map(function (c) {
+              var ch = nouvelleReponse(String(c.texte || ''), c.correct, c.suite ? String(c.suite) : null);
+              ch.retro = String(c.retro || ''); ch.cible = c.cible || null;
+              if (c.points != null && c.points !== '' && isFinite(Number(c.points))) ch.points = Number(c.points);
+              if (c.critique) ch.critique = true;
+              var i18nC = i18nPropre(c.i18n, CHAMPS_TRADUITS.choix); if (i18nC) ch.i18n = i18nC;
+              return ch;
+            });
+            return n2;
+          });
+        }
         n.points.push(q);
       });
       sc.scenes.push(n);
@@ -195,6 +232,7 @@
         var cibles = [];
         if (p.type === 'navigation' && p.cible) cibles.push(p.cible);
         (p.choix || []).forEach(function (c) { if (c.cible) cibles.push(c.cible); });
+        (p.repliques || []).forEach(function (r) { r.reponses.forEach(function (c) { if (c.cible && !c.suite) cibles.push(c.cible); }); });
         cibles.forEach(function (id) { if (!vus[id] && trouverScene(sc, id)) { vus[id] = true; file.push(id); } });
       });
     }
@@ -227,6 +265,22 @@
           if (!p.choix.some(function (c) { return c.correct; })) add('avert', 'La question ' + nomP + ' n’a pas de bonne réponse.', s.id);
           if (p.choix.some(function (c) { return c.correct && c.critique; })) add('avert', 'La question ' + nomP + ' a un choix marqué à la fois « bonne réponse » et « erreur critique ».', s.id);
         }
+        if (p.type === 'personnage') {
+          if (!p.repliques.length) { add('erreur', 'Le personnage ' + nomP + ' n’a aucune réplique.', s.id); return; }
+          var atteintesR = repliquesAtteintes(p);
+          p.repliques.forEach(function (r, i) {
+            var nomR = 'la réplique ' + (i + 1) + ' du personnage ' + nomP;
+            if (!r.texte.trim()) add('erreur', 'La réplique ' + (i + 1) + ' du personnage ' + nomP + ' est vide.', s.id);
+            if (!atteintesR[r.id]) add('avert', 'La réplique ' + (i + 1) + ' du personnage ' + nomP + ' n’est jamais atteinte.', s.id);
+            r.reponses.forEach(function (c) {
+              if (!c.texte.trim()) add('erreur', 'Une réponse de ' + nomR + ' est vide.', s.id);
+              if (c.suite && c.suite !== '=' && !trouverReplique(p, c.suite)) add('erreur', 'Une réponse de ' + nomR + ' mène à une réplique qui n’existe plus.', s.id);
+              if (!c.suite && c.cible && !trouverScene(sc, c.cible)) add('erreur', 'Une réponse de ' + nomR + ' mène à une scène qui n’existe plus.', s.id);
+              if (c.correct && c.critique) add('avert', 'Une réponse de ' + nomR + ' est marquée à la fois « bonne réponse » et « erreur critique ».', s.id);
+            });
+            if (r.reponses.length && r.reponses.every(function (c) { return c.suite === '='; })) add('erreur', 'Dans ' + nomR + ', toutes les réponses font réessayer : la conversation ne peut pas continuer.', s.id);
+          });
+        }
       });
     });
     if (!uneFin) add('avert', 'Aucune scène n’est marquée comme fin : l’élève ne verra pas de résultat final.');
@@ -250,6 +304,58 @@
   function objetsManquants(scene, session) {
     return objetsRequis(scene).filter(function (p) { return session.objets.indexOf(p.id) < 0; });
   }
+  function repliquesAtteintes(p) {
+    var vus = {}, file = [];
+    if (p.repliques[0]) { vus[p.repliques[0].id] = true; file.push(p.repliques[0]); }
+    while (file.length) {
+      file.shift().reponses.forEach(function (c) {
+        var r = c.suite && c.suite !== '=' ? trouverReplique(p, c.suite) : null;
+        if (r && !vus[r.id]) { vus[r.id] = true; file.push(r); }
+      });
+    }
+    return vus;
+  }
+  /* Clé d'une réponse : la question, ou la réplique d'un personnage. */
+  function cleReponse(x) { return x.pointId + (x.replique ? '/' + x.replique : ''); }
+  /* Tout ce qu'il faut pour décrire une réponse enregistrée. */
+  function detailReponse(sc, x) {
+    var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), r = null, c = null;
+    if (p && p.type === 'personnage') { r = trouverReplique(p, x.replique); c = r ? r.reponses[x.choix] || null : null; }
+    else c = p && p.choix ? p.choix[x.choix] || null : null;
+    var question = r ? ((p.nom || p.libelle || 'Personnage') + ' : ' + r.texte) : (p ? (p.texte || p.libelle || 'Question') : 'Question');
+    return { scene: scene, point: p, replique: r, choix: c, question: question };
+  }
+  function dialogueFini(session, p) { return (session.dialoguesFinis || []).indexOf(p.id) >= 0; }
+  /* La réplique où en est l'élève avec ce personnage (la conversation reprend où il l'a laissée). */
+  function repliqueCourante(sc, session, pointId) {
+    var p = trouverPoint(sceneCourante(sc, session), pointId);
+    if (!p || p.type !== 'personnage' || dialogueFini(session, p)) return null;
+    session.repliques = session.repliques || {};
+    var r = trouverReplique(p, session.repliques[p.id]) || p.repliques[0];
+    if (!r) return null;
+    session.repliques[p.id] = r.id;
+    session.vues = session.vues || [];
+    var cle = p.id + '/' + r.id;
+    if (session.vues.indexOf(cle) < 0) session.vues.push(cle);
+    return r;
+  }
+  function finirDialogue(sc, session, pointId) {
+    session.dialoguesFinis = session.dialoguesFinis || [];
+    if (session.dialoguesFinis.indexOf(pointId) < 0) session.dialoguesFinis.push(pointId);
+    if (session.repliques) delete session.repliques[pointId];
+  }
+  /* L'élève répond à la réplique courante. Retourne { correct, retro, suivante (réplique|null), fin, cible }. */
+  function repondreReplique(sc, session, pointId, indexReponse) {
+    var scene = sceneCourante(sc, session), p = trouverPoint(scene, pointId);
+    var r = p && repliqueCourante(sc, session, pointId), c = r ? r.reponses[indexReponse] : null;
+    if (!c) return null;
+    session.reponses.push({ sceneId: scene.id, pointId: p.id, replique: r.id, choix: indexReponse, correct: !!c.correct });
+    var res = { correct: !!c.correct, critique: !!c.critique, retro: c.retro || '', suivante: null, fin: false, cible: null };
+    if (c.suite === '=') res.suivante = r;
+    else if (c.suite && trouverReplique(p, c.suite)) { res.suivante = trouverReplique(p, c.suite); session.repliques[p.id] = res.suivante.id; }
+    else { res.fin = true; finirDialogue(sc, session, p.id); res.cible = c.cible && trouverScene(sc, c.cible) ? c.cible : null; }
+    return res;
+  }
   function questionTerminee(session, p) {
     var reps = session.reponses.filter(function (r) { return r.pointId === p.id; });
     if (reps.some(function (r) { return r.correct; })) return true;
@@ -262,6 +368,7 @@
     return sceneCourante(sc, session).points.filter(function (p) {
       if (p.type === 'objet') return session.objets.indexOf(p.id) < 0;
       if (p.type === 'question') return !questionTerminee(session, p);
+      if (p.type === 'personnage') return !dialogueFini(session, p);
       return true;
     });
   }
@@ -293,6 +400,12 @@
     session.reponses.push({ sceneId: scene.id, pointId: p.id, choix: indexChoix, correct: !!c.correct });
     return { correct: !!c.correct, retro: c.retro || '', cible: c.cible && trouverScene(sc, c.cible) ? c.cible : null };
   }
+  /* Répliques d'un personnage qui comptent dans la note : la première (comme une question de la scène), puis celles atteintes. */
+  function repliquesComptees(session, p) {
+    if (p.type !== 'personnage') return [];
+    var vues = session.vues || [];
+    return p.repliques.filter(function (r, i) { return r.reponses.length && (i === 0 || vues.indexOf(p.id + '/' + r.id) >= 0); });
+  }
   function resultat(sc, session) {
     var questions = {}, objets = 0, objetsTotal = 0, bonnes = {};
     session.visitees.forEach(function (id) {
@@ -301,9 +414,10 @@
       s.points.forEach(function (p) {
         if (p.type === 'question') questions[p.id] = true;
         if (p.type === 'objet') { objetsTotal++; if (session.objets.indexOf(p.id) >= 0) objets++; }
+        repliquesComptees(session, p).forEach(function (r) { questions[p.id + '/' + r.id] = true; });
       });
     });
-    session.reponses.forEach(function (r) { if (r.correct) bonnes[r.pointId] = true; });
+    session.reponses.forEach(function (r) { if (r.correct) bonnes[cleReponse(r)] = true; });
     return {
       questionsTotal: Object.keys(questions).length,
       questionsReussies: Object.keys(bonnes).length,
@@ -399,9 +513,9 @@
   function noteScorm(sc, session) {
     var r = resultat(sc, session), premiers = {}, gagne = 0, maximum = 0, critiques = [], q1 = 0;
     session.reponses.forEach(function (x) {
-      var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
-      if (!(x.pointId in premiers)) { premiers[x.pointId] = true; gagne += pointsChoix(c); if (x.correct) q1++; }
-      if (c && c.critique) critiques.push({ scene: scene ? scene.nom : '', question: p ? (p.texte || p.libelle) : '', choix: c.texte });
+      var d = detailReponse(sc, x), c = d.choix, k = cleReponse(x);
+      if (!(k in premiers)) { premiers[k] = true; gagne += pointsChoix(c); if (x.correct) q1++; }
+      if (c && c.critique) critiques.push({ scene: d.scene ? d.scene.nom : '', question: d.question, choix: c.texte });
     });
     var vus = {};
     session.visitees.forEach(function (id) {
@@ -411,6 +525,7 @@
       s.points.forEach(function (p) {
         if (p.type === 'question') maximum += Math.max(0, Math.max.apply(null, p.choix.map(pointsChoix).concat([0])));
         if (p.type === 'objet') { maximum += Math.max(0, pointsObjet(p)); if (session.objets.indexOf(p.id) >= 0) gagne += pointsObjet(p); }
+        repliquesComptees(session, p).forEach(function (q) { maximum += Math.max(0, Math.max.apply(null, q.reponses.map(pointsChoix).concat([0]))); });
       });
     });
     r.gagne = Math.max(0, Math.round(gagne * 10) / 10); r.maximum = Math.round(maximum * 10) / 10;
@@ -434,8 +549,8 @@
       tempsEcoule: n.tempsEcoule, critiques: n.critiques.length, duree: n.duree,
       objetsTrouves: n.objetsTrouves, objetsTotal: n.objetsTotal, parcours: n.parcours,
       reponses: session.reponses.map(function (x) {
-        var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
-        return { questionId: x.pointId, question: p ? (p.texte || p.libelle || 'Question') : 'Question', scene: scene ? scene.nom : '',
+        var d = detailReponse(sc, x), scene = d.scene, c = d.choix;
+        return { questionId: cleReponse(x), question: d.question, scene: scene ? scene.nom : '',
           choix: c ? c.texte : '?', points: pointsChoix(c), correct: !!x.correct, critique: !!(c && c.critique) };
       })
     };
@@ -489,9 +604,9 @@
       ['cmi.core.lesson_status', r.reussi ? 'passed' : 'failed'], ['cmi.core.session_time', dureeScorm(dureeMs)]];
     var n = premiere;
     session.reponses.forEach(function (x) {
-      var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
+      var d = detailReponse(sc, x), scene = d.scene, c = d.choix;
       var k = 'cmi.interactions.' + (n++);
-      var texte = (c && c.critique ? 'ERREUR CRITIQUE · ' : '') + (scene ? scene.nom + ' · ' : '') + (p ? (p.texte || p.nom || 'Question') : 'Question') + ' → ' + (c ? c.texte : '?');
+      var texte = (c && c.critique ? 'ERREUR CRITIQUE · ' : '') + (scene ? scene.nom + ' · ' : '') + d.question + ' → ' + (c ? c.texte : '?');
       v.push([k + '.id', 'question_' + (n - premiere)], [k + '.type', 'performance'], [k + '.student_response', texte.replace(/\s+/g, ' ').slice(0, 255)],
         [k + '.result', x.correct ? 'correct' : 'wrong'], [k + '.weighting', String(pointsChoix(c))]);
     });
@@ -542,6 +657,9 @@
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
+    nouvelleReplique: nouvelleReplique, nouvelleReponse: nouvelleReponse, trouverReplique: trouverReplique, repliquesAtteintes: repliquesAtteintes,
+    repliqueCourante: repliqueCourante, repondreReplique: repondreReplique, finirDialogue: finirDialogue, dialogueFini: dialogueFini,
+    detailReponse: detailReponse, cleReponse: cleReponse,
     LANGUES: LANGUES, tx: tx, textesATraduire: textesATraduire, traductionsManquantes: traductionsManquantes,
     temps: temps, texteTemps: texteTemps, visibleA: visibleA,
     refMedia: refMedia, porteursMedias: porteursMedias,

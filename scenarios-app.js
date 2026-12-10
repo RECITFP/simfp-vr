@@ -3,8 +3,8 @@
   'use strict';
   var C = window.ScenariosCore;
   var CAM_Y = 1.6;
-  var COULEURS = { navigation: '#4aa3ff', objet: '#ffd166', info: '#ff9f6b', question: '#c792ea' };
-  var NOMS_OUTILS = { navigation: '➜ Passage', objet: '★ Objet à trouver', info: 'ℹ Information', question: '? Question' };
+  var COULEURS = { navigation: '#4aa3ff', objet: '#ffd166', info: '#ff9f6b', question: '#c792ea', personnage: '#4fd1a5' };
+  var NOMS_OUTILS = { navigation: '➜ Passage', objet: '★ Objet à trouver', info: 'ℹ Information', question: '? Question', personnage: '🗣 Personnage' };
 
   var PROGRAMMES = ['Santé, assistance et soins infirmiers (DEP 5325)', 'Assistance à la personne en établissement et à domicile (DEP 5358)', 'Vente-conseil (DEP 5321)', 'Assistance dentaire (DEP 5144)', 'Mécanique automobile (DEP 5298)', 'Autre programme'];
   var PARAMS = new URLSearchParams(location.search);
@@ -22,7 +22,9 @@
       telecharge: 'Fichier téléchargé', telechargeTexte: 'Le fichier « {x} » est dans tes téléchargements.\n\nRemets-le à ton enseignant : dépôt Moodle ou Teams, ou courriel.', ok: 'OK',
       avant: 'Avant de commencer', tonNom: 'Écris ton nom : il paraîtra sur ton résultat.', nomPh: 'Prénom et nom', commencer: 'Commencer', langue: 'Langue',
       incomplet: 'Scénario incomplet', incompletTexte: 'Ce scénario ne peut pas être joué :', impossible: 'Impossible d’ouvrir le scénario', ouvrirFichierTexte: 'Vous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.',
-      ouvrirFichier: 'Ouvrir un fichier', recommencerHaut: '↺ Recommencer', ouvrirZip: 'Ouvrir un scénario (.zip)' },
+      ouvrirFichier: 'Ouvrir un fichier', recommencerHaut: '↺ Recommencer', ouvrirZip: 'Ouvrir un scénario (.zip)',
+      personnage: 'Personnage', aVoixHaute: '🎤 Répondre à voix haute', ecoute: '🎤 Je t’écoute… parle maintenant.', entendu: 'J’ai entendu : « {x} »', rienEntendu: 'Je n’ai rien compris. Réessaie, ou choisis ta réponse.',
+      reponseProche: 'Réponse la plus proche :', choisirMoi: 'Choisir moi-même', reessayerMicro: '🎤 Réessayer', reecouterPerso: '🔊 Réécouter', micIndispo: 'Le micro n’est pas accessible. Choisis ta réponse.', finConversation: 'Fin de la conversation' },
     en: { objetsHud: 'Items: {a} / {b}', objets: 'Items', ecouter: '🔊 Listen', reecouter: '🔊 Listen again', video: '⏯ Video', attente: '⏸ Click the point to continue', tempsRestant: 'Time left',
       manque1: 'You still need to find {n} item in this scene.', manqueN: 'You still need to find {n} items in this scene.', nullePart: 'This passage leads nowhere.',
       trouve: 'Found: {x}', fermer: 'Close', question: 'Question', bonne: '✔ Correct', pasTout: '✘ Not quite', continuer: 'Continue', reessayer: 'Try again',
@@ -33,7 +35,9 @@
       telecharge: 'File downloaded', telechargeTexte: 'The file “{x}” is in your downloads.\n\nGive it to your teacher: Moodle or Teams assignment, or email.', ok: 'OK',
       avant: 'Before you start', tonNom: 'Type your name: it will appear on your result.', nomPh: 'First and last name', commencer: 'Start', langue: 'Language',
       incomplet: 'Incomplete scenario', incompletTexte: 'This scenario cannot be played:', impossible: 'Cannot open the scenario', ouvrirFichierTexte: 'You can open a scenario file (.zip) from your teacher.',
-      ouvrirFichier: 'Open a file', recommencerHaut: '↺ Start over', ouvrirZip: 'Open a scenario (.zip)' },
+      ouvrirFichier: 'Open a file', recommencerHaut: '↺ Start over', ouvrirZip: 'Open a scenario (.zip)',
+      personnage: 'Character', aVoixHaute: '🎤 Answer out loud', ecoute: '🎤 Listening… speak now.', entendu: 'I heard: “{x}”', rienEntendu: 'I didn’t understand. Try again, or choose your answer.',
+      reponseProche: 'Closest answer:', choisirMoi: 'Choose myself', reessayerMicro: '🎤 Try again', reecouterPerso: '🔊 Listen again', micIndispo: 'The microphone is not available. Choose your answer.', finConversation: 'End of conversation' },
     es: { objetsHud: 'Objetos: {a} / {b}', objets: 'Objetos', ecouter: '🔊 Escuchar', reecouter: '🔊 Escuchar de nuevo', video: '⏯ Video', attente: '⏸ Haz clic en el punto para continuar', tempsRestant: 'Tiempo restante',
       manque1: 'Todavía te falta {n} objeto en esta escena.', manqueN: 'Todavía te faltan {n} objetos en esta escena.', nullePart: 'Este pasaje no lleva a ninguna parte.',
       trouve: 'Encontrado: {x}', fermer: 'Cerrar', question: 'Pregunta', bonne: '✔ Respuesta correcta', pasTout: '✘ No del todo', continuer: 'Continuar', reessayer: 'Intentar de nuevo',
@@ -44,7 +48,9 @@
       telecharge: 'Archivo descargado', telechargeTexte: 'El archivo «{x}» está en tus descargas.\n\nEntrégaselo a tu docente: tarea en Moodle o Teams, o correo electrónico.', ok: 'OK',
       avant: 'Antes de empezar', tonNom: 'Escribe tu nombre: aparecerá en tu resultado.', nomPh: 'Nombre y apellido', commencer: 'Empezar', langue: 'Idioma',
       incomplet: 'Escenario incompleto', incompletTexte: 'Este escenario no se puede jugar:', impossible: 'No se puede abrir el escenario', ouvrirFichierTexte: 'Puedes abrir un archivo de escenario (.zip) de tu docente.',
-      ouvrirFichier: 'Abrir un archivo', recommencerHaut: '↺ Volver a empezar', ouvrirZip: 'Abrir un escenario (.zip)' }
+      ouvrirFichier: 'Abrir un archivo', recommencerHaut: '↺ Volver a empezar', ouvrirZip: 'Abrir un escenario (.zip)',
+      personnage: 'Personaje', aVoixHaute: '🎤 Responder en voz alta', ecoute: '🎤 Te escucho… habla ahora.', entendu: 'Escuché: «{x}»', rienEntendu: 'No entendí. Inténtalo de nuevo o elige tu respuesta.',
+      reponseProche: 'Respuesta más cercana:', choisirMoi: 'Elegir yo', reessayerMicro: '🎤 Intentar de nuevo', reecouterPerso: '🔊 Escuchar de nuevo', micIndispo: 'El micrófono no está disponible. Elige tu respuesta.', finConversation: 'Fin de la conversación' }
   };
   var langueEleve = 'fr';
   /* Langue du jeu : celle de l'élève (page élève) ou la langue de saisie (prévisualisation de l'enseignant). */
@@ -379,7 +385,7 @@
   }
   function creerPoint(p, scene, horsTemps) {
     var jeu = etat.mode === 'play';
-    var geo = { navigation: 'primitive: ring; radiusInner: 0.17; radiusOuter: 0.27', objet: 'primitive: octahedron; radius: 0.13', info: 'primitive: sphere; radius: 0.2', question: 'primitive: sphere; radius: 0.22' }[p.type];
+    var geo = { navigation: 'primitive: ring; radiusInner: 0.17; radiusOuter: 0.27', objet: 'primitive: octahedron; radius: 0.13', info: 'primitive: sphere; radius: 0.2', question: 'primitive: sphere; radius: 0.22', personnage: 'primitive: circle; radius: 0.22' }[p.type];
     var verrou = jeu && C.estVerrouille(etat.sc, etat.session, p);
     var couleur = verrou ? '#6b7680' : COULEURS[p.type];
     var e = h('a-entity', { 'class': 'clickable pt', position: positionPoint(p, scene), 'face-camera': '' });
@@ -388,6 +394,7 @@
     e.setAttribute('animation', 'property: scale; dir: alternate; dur: 900; loop: true; to: 1.18 1.18 1.18; easing: easeInOutSine');
     if (p.type === 'question') e.appendChild(h('a-text', { value: '?', align: 'center', color: '#1a0f26', width: '1.2', position: '0 0 0.02' }));
     if (p.type === 'info') e.appendChild(h('a-text', { value: 'i', align: 'center', color: '#2a1608', width: '1.2', position: '0 0 0.02' }));
+    if (p.type === 'personnage') { e.setAttribute('geometry', geo); e.appendChild(h('a-text', { value: '...', align: 'center', color: '#06261b', width: '1.6', position: '0 0.03 0.04' })); }
     var montrerLibelle = p.libelle && (p.type !== 'objet' || !jeu);
     if (montrerLibelle) e.appendChild(h('a-text', { value: X(p, 'libelle'), align: 'center', color: '#ffffff', width: '2.2', position: '0 -0.42 0', 'wrap-count': '24' }));
     if (!jeu && p.id === etat.pointId) e.appendChild(h('a-ring', { 'radius-inner': '0.3', 'radius-outer': '0.34', color: '#ffffff', material: 'shader: flat', position: '0 0 -0.01' }));
@@ -443,7 +450,7 @@
   /* ---------- Son : narration de scène et son des points ---------- */
   var sonScene = new Audio(), sonPoint = new Audio();
   sonScene.preload = sonPoint.preload = 'auto';
-  function arreterSons() { [sonScene, sonPoint].forEach(function (a) { a.pause(); a.removeAttribute('src'); a.load(); }); }
+  function arreterSons() { [sonScene, sonPoint].forEach(function (a) { a.pause(); a.removeAttribute('src'); a.load(); }); taireVoix(); }
   function jouerSon(a, ref, boucle) {
     var m = ref && medias[ref.id];
     if (!m) return Promise.resolve(false);
@@ -513,7 +520,101 @@
       dialogue(X(p, 'libelle'), X(p, 'texte'), [{ texte: t('fermer') }]);
     } else if (p.type === 'question') {
       poserQuestion(p);
+    } else if (p.type === 'personnage') {
+      parler(p);
     }
+  }
+  /* ---------- Personnage : dialogue écrit d'avance (voix enregistrée ou de synthèse, réponse au clic ou à voix haute) ---------- */
+  var LOCALES = { fr: 'fr-CA', en: 'en-CA', es: 'es-ES' };
+  function taireVoix() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* rien */ } arreterEcoute(); }
+  function direReplique(p, r) {
+    taireVoix();
+    if (r.audio && medias[r.audio.id]) { if (!sonScene.loop) sonScene.pause(); jouerSon(sonPoint, r.audio, false); return; }
+    if (!p.voix || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    var u = new SpeechSynthesisUtterance(X(r, 'texte'));
+    u.lang = LOCALES[L()] || 'fr-CA';
+    var voix = speechSynthesis.getVoices().filter(function (v) { return v.lang && v.lang.replace('_', '-').toLowerCase().indexOf(u.lang.slice(0, 2).toLowerCase()) === 0; });
+    var exacte = voix.filter(function (v) { return v.lang.replace('_', '-').toLowerCase() === u.lang.toLowerCase(); })[0];
+    if (exacte || voix[0]) u.voice = exacte || voix[0];
+    try { speechSynthesis.speak(u); } catch (e) { /* voix indisponible */ }
+  }
+  function nomPerso(p) { return X(p, 'nom') || X(p, 'libelle') || t('personnage'); }
+  function parler(p) {
+    var r = C.repliqueCourante(etat.sc, etat.session, p.id);
+    if (!r) return;
+    direReplique(p, r);
+    var boutons = r.reponses.map(function (c, i) { return { texte: X(c, 'texte'), action: function () { repondrePerso(p, i); } }; });
+    if (!boutons.length) boutons.push({ texte: t('continuer'), action: function () { taireVoix(); C.finirDialogue(etat.sc, etat.session, p.id); afficherScene(); majHUD(); verifierFin(); } });
+    else if (p.micro && reconnaissance()) boutons.push({ texte: t('aVoixHaute'), action: function () { ecouter(p, r); } });
+    if ((r.audio && medias[r.audio.id]) || (p.voix && window.speechSynthesis)) boutons.push({ texte: t('reecouterPerso'), action: function () { parler(p); } });
+    dialogue(nomPerso(p), X(r, 'texte'), boutons);
+  }
+  function verifierFin() { if (etat.session && etat.session.termine) montrerResultat(); }
+  function repondrePerso(p, i) {
+    taireVoix();
+    var r = C.repondreReplique(etat.sc, etat.session, p.id, i);
+    if (!r) return;
+    var c = (C.detailReponse(etat.sc, etat.session.reponses[etat.session.reponses.length - 1]) || {}).choix;
+    var retro = c ? X(c, 'retro') : '';
+    function suite() {
+      if (r.suivante) { parler(p); return; }
+      if (r.cible) { C.aller(etat.sc, etat.session, r.cible); apresDeplacement(); return; }
+      afficherScene(); majHUD();
+    }
+    if (retro) dialogue(r.correct ? t('bonne') : t('pasTout'), retro, [{ texte: r.fin ? t('finConversation') : (c && c.suite === '=' ? t('reessayer') : t('continuer')), action: suite }]);
+    else suite();
+  }
+  /* Réponse à voix haute : la reconnaissance du navigateur (Chrome l'envoie aux serveurs de Google), puis la réponse écrite la plus proche. */
+  var ecouteEnCours = null;
+  function reconnaissance() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+  function arreterEcoute() { if (ecouteEnCours) { try { ecouteEnCours.abort(); } catch (e) { /* rien */ } ecouteEnCours = null; } }
+  function motsDe(texte) {
+    return String(texte || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter(function (m) { return m.length > 2; });
+  }
+  function reponseLaPlusProche(r, entendu) {
+    var e = motsDe(entendu), meilleur = -1, score = 0;
+    if (!e.length) return { index: -1, score: 0 };
+    r.reponses.forEach(function (c, i) {
+      var m = motsDe(X(c, 'texte'));
+      if (!m.length) return;
+      var communs = m.filter(function (x) { return e.some(function (y) { return y === x || (x.length > 4 && y.length > 4 && x.slice(0, 5) === y.slice(0, 5)); }); }).length;
+      var sc = communs / Math.max(m.length, Math.min(e.length, 12));
+      if (sc > score) { score = sc; meilleur = i; }
+    });
+    return { index: meilleur, score: score };
+  }
+  function ecouter(p, r) {
+    var SR = reconnaissance();
+    if (!SR) { parler(p); return; }
+    taireVoix();
+    var rec = new SR(), fini = false;
+    rec.lang = LOCALES[L()] || 'fr-CA';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    ecouteEnCours = rec;
+    dialogue(nomPerso(p), t('ecoute'), [{ texte: t('choisirMoi'), action: function () { arreterEcoute(); parler(p); } }]);
+    rec.onresult = function (ev) {
+      fini = true; ecouteEnCours = null;
+      var texte = ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      var m = reponseLaPlusProche(r, texte);
+      var boutons = [];
+      if (m.index >= 0 && m.score >= 0.25) boutons.push({ texte: '✔ ' + X(r.reponses[m.index], 'texte'), action: function () { repondrePerso(p, m.index); } });
+      boutons.push({ texte: t('reessayerMicro'), action: function () { ecouter(p, r); } });
+      boutons.push({ texte: t('choisirMoi'), action: function () { parler(p); } });
+      dialogue(nomPerso(p), t('entendu', { x: texte }) + (boutons.length > 2 ? '\n\n' + t('reponseProche') : '\n\n' + t('rienEntendu')), boutons);
+    };
+    rec.onerror = function (ev) {
+      if (fini || ev.error === 'aborted') return;
+      fini = true; ecouteEnCours = null;
+      dialogue(nomPerso(p), ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? t('micIndispo') : t('rienEntendu'), [
+        { texte: t('reessayerMicro'), action: function () { ecouter(p, r); } }, { texte: t('choisirMoi'), action: function () { parler(p); } }]);
+    };
+    rec.onend = function () {
+      if (fini) return;
+      fini = true; ecouteEnCours = null;
+      dialogue(nomPerso(p), t('rienEntendu'), [{ texte: t('reessayerMicro'), action: function () { ecouter(p, r); } }, { texte: t('choisirMoi'), action: function () { parler(p); } }]);
+    };
+    try { rec.start(); } catch (e) { fini = true; ecouteEnCours = null; parler(p); }
   }
   function poserQuestion(p) {
     dialogue(X(p, 'libelle') || t('question'), X(p, 'texte'), p.choix.map(function (c, i) {
@@ -538,7 +639,7 @@
       lignes.push(t(r.reussi ? 'reussi' : 'nonReussi', { s: r.seuil }));
     }
     var critiquesTr = [];
-    etat.session.reponses.forEach(function (x) { var sc_ = C.trouverScene(etat.sc, x.sceneId), p = sc_ && C.trouverPoint(sc_, x.pointId), c = p && p.choix ? p.choix[x.choix] : null; if (c && c.critique) critiquesTr.push('• ' + X(c, 'texte') + ' (' + X(sc_, 'nom') + ')'); });
+    etat.session.reponses.forEach(function (x) { var d_ = C.detailReponse(etat.sc, x), sc_ = d_.scene, c = d_.choix; if (c && c.critique) critiquesTr.push('• ' + X(c, 'texte') + ' (' + X(sc_, 'nom') + ')'); });
     if (critiquesTr.length) lignes.push(t('critiques') + '\n' + critiquesTr.join('\n'));
     if (r.duree) lignes.push(t('duree', { m: Math.floor(r.duree / 60000), s: Math.round((r.duree % 60000) / 1000) }));
     if (r.questionsTotal) lignes.push(t('questions', { a: r.questionsReussies, b: r.questionsTotal, c: r.tentatives }));
@@ -1171,7 +1272,8 @@
           champTraduit(c, 'retro', 'input', { type: 'text', placeholder: 'Ex. : Exact, on se lave d’abord les mains.' })
         ]));
       });
-      carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));
+      carte.appendChild(h('button', { type: 'button', text: '+ Ajouter un choix', onclick: function () { p.choix.push(C.nouveauChoix('Nouveau choix', false)); sauver(); rafraichir(); } }));    } else if (p.type === 'personnage') {
+      carte.appendChild(blocPersonnage(s, p));
     }
     if (C.TYPES_MEDIA[s.mediaType].video) carte.appendChild(blocMinutage(p));
     carte.appendChild(widgetSon(p, 'audio', 'Son quand l’élève clique sur ce point'));
@@ -1180,6 +1282,73 @@
       h('button', { type: 'button', 'class': 'danger', text: 'Supprimer le point', onclick: function () { s.points = s.points.filter(function (q) { return q.id !== p.id; }); etat.pointId = null; sauver(); rafraichir(); } })
     ]));
     return carte;
+  }
+  function champPoints(c) {
+    return h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap' }, [
+      h('span', { 'class': 'small', text: 'Points' }),
+      h('input', { type: 'number', step: '0.5', value: c.points != null ? String(c.points) : '', placeholder: String(C.pointsChoix(c)), style: 'width:5.5em', title: 'Vide : 1 point pour une bonne réponse, 0 sinon. Mettez un nombre négatif pour une réponse dangereuse.', onchange: function (e) { var v = e.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete c.points; else c.points = Number(v); sauver(); } }),
+      h('label', { 'class': 'case', style: 'margin:0 0 0 6px; white-space:nowrap', title: 'Choisir ceci fait échouer le scénario, peu importe la note' }, [h('input', { type: 'checkbox', checked: !!c.critique, onchange: function (e) { if (e.target.checked) c.critique = true; else delete c.critique; sauver(); rafraichir(); } }), 'Erreur critique'])
+    ]);
+  }
+  function extrait(texte, n) { texte = String(texte || '').replace(/\s+/g, ' ').trim(); return texte.length > n ? texte.slice(0, n - 1) + '…' : (texte || '(vide)'); }
+  /* Fiche du personnage : ses répliques, et pour chacune les réponses offertes à l'élève. */
+  function blocPersonnage(s, p) {
+    var boite = h('div', {});
+    boite.appendChild(h('label', { text: 'Nom du personnage (titre du dialogue)' }));
+    boite.appendChild(champTraduit(p, 'nom', 'input', { type: 'text', placeholder: 'Ex. : M. Tremblay, client' }));
+    boite.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.voix !== false, onchange: function (e) { p.voix = e.target.checked; sauver(); } }), 'Voix de synthèse pour les répliques sans voix enregistrée']));
+    boite.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: !!p.micro, onchange: function (e) { p.micro = e.target.checked; sauver(); rafraichir(); } }), 'Permettre à l’élève de répondre à voix haute']));
+    if (p.micro) boite.appendChild(h('p', { 'class': 'muted small', style: 'margin:2px 0 6px', text: 'La reconnaissance vocale du navigateur peut envoyer la voix de l’élève à Google (Chrome, Edge) ou à Apple (Safari). L’élève peut toujours cliquer sa réponse.' }));
+    boite.appendChild(h('p', { 'class': 'muted small', text: 'Le personnage dit une réplique; l’élève choisit une réponse. Chaque réponse mène à une autre réplique, fait réessayer ou termine la conversation. Une réplique sans réponse termine la conversation.' }));
+    var atteintes = C.repliquesAtteintes(p);
+    p.repliques.forEach(function (r, i) {
+      var carteR = h('div', { 'class': 'choix replique' + (atteintes[r.id] ? '' : ' hors-chemin') });
+      carteR.appendChild(h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap; justify-content:space-between' }, [
+        h('strong', { text: 'Réplique ' + (i + 1) + (i === 0 ? ' (début)' : '') + (atteintes[r.id] ? '' : ' · jamais atteinte') }),
+        h('span', { 'class': 'ligne', style: 'flex-wrap:nowrap; margin:0' }, [
+          window.speechSynthesis ? h('button', { type: 'button', 'class': 'petit', text: '▶', title: 'Écouter avec la voix de synthèse', onclick: function () { direReplique({ voix: true }, { texte: r.texte, i18n: r.i18n }); } }) : null,
+          p.repliques.length > 1 ? h('button', { type: 'button', 'class': 'danger petit', text: '✕', title: 'Supprimer cette réplique', onclick: function () {
+            if (!confirm('Supprimer la réplique ' + (i + 1) + ' ?')) return;
+            p.repliques.splice(i, 1);
+            p.repliques.forEach(function (q) { q.reponses.forEach(function (c) { if (c.suite === r.id) c.suite = null; }); });
+            mediasInutilises(); sauver(); rafraichir();
+          } }) : null
+        ])
+      ]));
+      carteR.appendChild(h('label', { text: 'Le personnage dit', style: 'margin-top:4px' }));
+      carteR.appendChild(champTraduit(r, 'texte', 'textarea', { rows: '2', placeholder: 'Ex. : Bonjour, mon auto fait un drôle de bruit quand je freine.' }, rafraichir));
+      carteR.appendChild(widgetSon(r, 'audio', 'Voix enregistrée (facultatif)'));
+      if (!r.reponses.length) carteR.appendChild(h('p', { 'class': 'muted small', text: 'Aucune réponse : la conversation se termine après cette réplique.' }));
+      r.reponses.forEach(function (c, j) {
+        var ensuite = h('select', { onchange: function (e) { c.suite = e.target.value || null; if (c.suite) c.cible = null; sauver(); rafraichir(); } },
+          [h('option', { value: '', text: 'Fin de la conversation' }), h('option', { value: '=', text: 'Réessayer (rester sur cette réplique)' })].concat(
+            p.repliques.map(function (q, k) { return h('option', { value: q.id, text: '→ Réplique ' + (k + 1) + ' : ' + extrait(q.texte, 34) }); })));
+        ensuite.value = c.suite || '';
+        var bloc = h('div', { 'class': 'reponse' }, [
+          h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap' }, [
+            champTraduit(c, 'texte', 'input', { type: 'text', 'aria-label': 'Réponse ' + (j + 1), placeholder: 'Ce que l’élève peut répondre' }, rafraichir),
+            h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Supprimer cette réponse', onclick: function () { r.reponses.splice(j, 1); sauver(); rafraichir(); } })
+          ]),
+          h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: c.correct, onchange: function (e) { c.correct = e.target.checked; sauver(); rafraichir(); } }), 'Bonne réponse']),
+          champPoints(c),
+          h('label', { text: 'Ensuite' }),
+          ensuite
+        ]);
+        if (!c.suite) {
+          var sc = optionsScenes(c.cible, 'Rester dans cette scène');
+          sc.addEventListener('change', function (e) { c.cible = e.target.value || null; sauver(); rafraichir(); });
+          bloc.appendChild(h('label', { text: 'Puis aller à…' }));
+          bloc.appendChild(sc);
+        }
+        bloc.appendChild(h('label', { text: 'Rétroaction (facultative)' }));
+        bloc.appendChild(champTraduit(c, 'retro', 'input', { type: 'text', placeholder: 'Ex. : Bien, une question ouverte met le client en confiance.' }));
+        carteR.appendChild(bloc);
+      });
+      carteR.appendChild(h('button', { type: 'button', text: '+ Ajouter une réponse', onclick: function () { r.reponses.push(C.nouvelleReponse('Nouvelle réponse', false, null)); sauver(); rafraichir(); } }));
+      boite.appendChild(carteR);
+    });
+    boite.appendChild(h('button', { type: 'button', text: '+ Ajouter une réplique', onclick: function () { p.repliques.push(C.nouvelleReplique('')); sauver(); rafraichir(); } }));
+    return boite;
   }
   function afficherProblemes(pbs, bloquant) {
     var z = $('#problemes');
