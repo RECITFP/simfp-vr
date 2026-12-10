@@ -23,6 +23,9 @@
       avant: 'Avant de commencer', tonNom: 'Écris ton nom : il paraîtra sur ton résultat.', nomPh: 'Prénom et nom', commencer: 'Commencer', langue: 'Langue',
       incomplet: 'Scénario incomplet', incompletTexte: 'Ce scénario ne peut pas être joué :', impossible: 'Impossible d’ouvrir le scénario', ouvrirFichierTexte: 'Vous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.',
       ouvrirFichier: 'Ouvrir un fichier', recommencerHaut: '↺ Recommencer', ouvrirZip: 'Ouvrir un scénario (.zip)',
+      classe: '📡 Rejoindre la classe', classeConnectee: '📡 Classe {c}', codeClasse: 'Code de la classe (si ton enseignant t’en a donné un)', codePh: '5 chiffres', codeInvalide: 'Le code a 5 chiffres.',
+      rejoindre: 'Rejoindre', classeTitre: 'Classe en direct', classeTexte: 'Entre le code affiché par ton enseignant : il verra ce que tu fais dans ce scénario (scène, regard, réponses). Rien n’est enregistré.',
+      connecte: '📡 Connecté à la classe {c}', profAbsent: 'En attente de l’enseignant…', deconnecte: 'Connexion à la classe perdue : nouvel essai…', quitter: 'Quitter la classe', messageProf: 'Message de l’enseignant', relaisAbsent: 'La classe en direct n’est pas encore configurée sur ce site.',
       personnage: 'Personnage', aVoixHaute: '🎤 Répondre à voix haute', ecoute: '🎤 Je t’écoute… parle maintenant.', entendu: 'J’ai entendu : « {x} »', rienEntendu: 'Je n’ai rien compris. Réessaie, ou choisis ta réponse.',
       reponseProche: 'Réponse la plus proche :', choisirMoi: 'Choisir moi-même', reessayerMicro: '🎤 Réessayer', reecouterPerso: '🔊 Réécouter', micIndispo: 'Le micro n’est pas accessible. Choisis ta réponse.', finConversation: 'Fin de la conversation' },
     en: { objetsHud: 'Items: {a} / {b}', objets: 'Items', ecouter: '🔊 Listen', reecouter: '🔊 Listen again', video: '⏯ Video', attente: '⏸ Click the point to continue', tempsRestant: 'Time left',
@@ -36,6 +39,9 @@
       avant: 'Before you start', tonNom: 'Type your name: it will appear on your result.', nomPh: 'First and last name', commencer: 'Start', langue: 'Language',
       incomplet: 'Incomplete scenario', incompletTexte: 'This scenario cannot be played:', impossible: 'Cannot open the scenario', ouvrirFichierTexte: 'You can open a scenario file (.zip) from your teacher.',
       ouvrirFichier: 'Open a file', recommencerHaut: '↺ Start over', ouvrirZip: 'Open a scenario (.zip)',
+      classe: '📡 Join the class', classeConnectee: '📡 Class {c}', codeClasse: 'Class code (if your teacher gave you one)', codePh: '5 digits', codeInvalide: 'The code has 5 digits.',
+      rejoindre: 'Join', classeTitre: 'Live class', classeTexte: 'Enter the code shown by your teacher: they will see what you do in this scenario (scene, gaze, answers). Nothing is saved.',
+      connecte: '📡 Connected to class {c}', profAbsent: 'Waiting for the teacher…', deconnecte: 'Connection to the class lost: retrying…', quitter: 'Leave the class', messageProf: 'Message from the teacher', relaisAbsent: 'Live class is not set up on this site yet.',
       personnage: 'Character', aVoixHaute: '🎤 Answer out loud', ecoute: '🎤 Listening… speak now.', entendu: 'I heard: “{x}”', rienEntendu: 'I didn’t understand. Try again, or choose your answer.',
       reponseProche: 'Closest answer:', choisirMoi: 'Choose myself', reessayerMicro: '🎤 Try again', reecouterPerso: '🔊 Listen again', micIndispo: 'The microphone is not available. Choose your answer.', finConversation: 'End of conversation' },
     es: { objetsHud: 'Objetos: {a} / {b}', objets: 'Objetos', ecouter: '🔊 Escuchar', reecouter: '🔊 Escuchar de nuevo', video: '⏯ Video', attente: '⏸ Haz clic en el punto para continuar', tempsRestant: 'Tiempo restante',
@@ -49,6 +55,9 @@
       avant: 'Antes de empezar', tonNom: 'Escribe tu nombre: aparecerá en tu resultado.', nomPh: 'Nombre y apellido', commencer: 'Empezar', langue: 'Idioma',
       incomplet: 'Escenario incompleto', incompletTexte: 'Este escenario no se puede jugar:', impossible: 'No se puede abrir el escenario', ouvrirFichierTexte: 'Puedes abrir un archivo de escenario (.zip) de tu docente.',
       ouvrirFichier: 'Abrir un archivo', recommencerHaut: '↺ Volver a empezar', ouvrirZip: 'Abrir un escenario (.zip)',
+      classe: '📡 Unirse a la clase', classeConnectee: '📡 Clase {c}', codeClasse: 'Código de la clase (si tu docente te dio uno)', codePh: '5 cifras', codeInvalide: 'El código tiene 5 cifras.',
+      rejoindre: 'Unirse', classeTitre: 'Clase en directo', classeTexte: 'Escribe el código que muestra tu docente: verá lo que haces en este escenario (escena, mirada, respuestas). No se guarda nada.',
+      connecte: '📡 Conectado a la clase {c}', profAbsent: 'Esperando al docente…', deconnecte: 'Se perdió la conexión con la clase: reintentando…', quitter: 'Salir de la clase', messageProf: 'Mensaje del docente', relaisAbsent: 'La clase en directo aún no está configurada en este sitio.',
       personnage: 'Personaje', aVoixHaute: '🎤 Responder en voz alta', ecoute: '🎤 Te escucho… habla ahora.', entendu: 'Escuché: «{x}»', rienEntendu: 'No entendí. Inténtalo de nuevo o elige tu respuesta.',
       reponseProche: 'Respuesta más cercana:', choisirMoi: 'Elegir yo', reessayerMicro: '🎤 Intentar de nuevo', reecouterPerso: '🔊 Escuchar de nuevo', micIndispo: 'El micrófono no está disponible. Elige tu respuesta.', finConversation: 'Fin de la conversación' }
   };
@@ -639,6 +648,7 @@
   }
   function apresDeplacement() {
     etat.attente = null;
+    setTimeout(signalerClasse, 0);
     var change = etat.sceneId !== etat.session.sceneId || etat.session.visitees.length <= 1;
     etat.sceneId = etat.session.sceneId;
     etat.cleSupport = null;
@@ -657,11 +667,13 @@
       if (!r.ok) message(r.code === 'manque' ? t(r.n > 1 ? 'manqueN' : 'manque1', { n: r.n }) : t('nullePart')); else apresDeplacement();
     } else if (p.type === 'objet') {
       C.ramasser(etat.sc, etat.session, p.id);
+      evenementClasse('★ Objet trouvé : ' + p.libelle, 'bon');
       afficherScene();
       majHUD();
       message(X(p, 'texte') || t('trouve', { x: X(p, 'libelle') }));
     } else if (p.type === 'info') {
       dialogue(X(p, 'libelle'), X(p, 'texte'), [{ texte: t('fermer') }]);
+      evenementClasse('ℹ Information lue : ' + p.libelle);
     } else if (p.type === 'question') {
       poserQuestion(p);
     } else if (p.type === 'personnage') {
@@ -698,7 +710,8 @@
     taireVoix();
     var r = C.repondreReplique(etat.sc, etat.session, p.id, i);
     if (!r) return;
-    var c = (C.detailReponse(etat.sc, etat.session.reponses[etat.session.reponses.length - 1]) || {}).choix;
+    var dPerso = C.detailReponse(etat.sc, etat.session.reponses[etat.session.reponses.length - 1]) || {}, c = dPerso.choix;
+    evenementClasse('🗣 ' + (p.nom || p.libelle) + ' · ' + (c ? c.texte : '?') + (c && c.critique ? ' (ERREUR CRITIQUE)' : ''), r.correct ? 'bon' : 'mauvais');
     var retro = c ? X(c, 'retro') : '';
     function suite() {
       if (r.suivante) { parler(p); return; }
@@ -767,13 +780,102 @@
   }
   function retourQuestion(r) {
     if (!r) return;
+    var der = etat.session.reponses[etat.session.reponses.length - 1], dq = der && C.detailReponse(etat.sc, der);
+    if (dq) evenementClasse((r.correct ? '✔ ' : '✘ ') + dq.question + ' → ' + (dq.choix ? dq.choix.texte : '?') + (dq.choix && dq.choix.critique ? ' (ERREUR CRITIQUE)' : ''), r.correct ? 'bon' : 'mauvais');
     var suite = r.cible ? t('continuer') : (r.correct ? t('continuer') : t('reessayer'));
     dialogue(r.correct ? t('bonne') : t('pasTout'), r.retroTraduit != null ? r.retroTraduit : r.retro, [{ texte: suite, action: function () {
       if (r.cible) { C.aller(etat.sc, etat.session, r.cible); apresDeplacement(); } else { afficherScene(); majHUD(); }
     } }]);
   }
+  /* ---------- Classe en direct : le casque envoie à l'enseignant ce que l'élève voit et fait ---------- */
+  var classe = { ws: null, code: '', prof: false, essais: 0, regard: null, minuterie: null, source: '' };
+  function regardActuel() {
+    var cam = $('#camera'), o = cam && cam.getObject3D('camera');
+    if (!o || !window.THREE) return null;
+    var v = new THREE.Vector3(); o.getWorldDirection(v);
+    return C.positionVersAngle(v.x, v.y, v.z);
+  }
+  function envoyerClasse(d) { if (classe.ws && classe.ws.readyState === 1) try { classe.ws.send(JSON.stringify(d)); } catch (e) { /* rien */ } }
+  function etatClasse() {
+    if (!etat.sc || !etat.session) return null;
+    var s = sceneActive(), n = C.noteScorm(etat.sc, etat.session), g = regardActuel() || { yaw: 0, pitch: 0 };
+    var req = s ? s.points.filter(function (p) { return p.type === 'objet' && p.requis !== false; }) : [];
+    return { type: 'etat', nom: $('#titre-lecture').dataset.eleve || nomEleve() || '—', langue: L(),
+      scenario: { titre: etat.sc.titre, source: classe.source, scenes: etat.sc.scenes.length },
+      sceneId: s ? s.id : null, scene: s ? s.nom : '', yaw: g.yaw, pitch: g.pitch,
+      objets: req.length ? (req.length - C.objetsManquants(s, etat.session).length) + ' / ' + req.length : '',
+      pourcent: n.pourcent, gagne: n.gagne, maximum: n.maximum, reponses: etat.session.reponses.length, termine: !!etat.session.termine, reussi: n.reussi, visitees: etat.session.visitees.length };
+  }
+  function signalerClasse() { var e = etatClasse(); if (e) envoyerClasse(e); }
+  function evenementClasse(texte, ton) { envoyerClasse({ type: 'evt', texte: String(texte || '').slice(0, 300), ton: ton || '' }); signalerClasse(); }
+  function ticRegard() {
+    var g = regardActuel();
+    if (!g) return;
+    if (classe.regard && Math.abs(g.yaw - classe.regard.yaw) < 0.8 && Math.abs(g.pitch - classe.regard.pitch) < 0.8) return;
+    classe.regard = g;
+    envoyerClasse({ type: 'regard', yaw: g.yaw, pitch: g.pitch, sceneId: etat.sceneId });
+  }
+  function rejoindreClasse(code) {
+    var base = C.adresseRelais(PARAMS, location);
+    if (!base) { message(t('relaisAbsent')); return; }
+    quitterClasse(true);
+    classe.code = code;
+    var ws;
+    try { ws = new WebSocket(base + '/salle/' + code + '?role=eleve'); } catch (e) { message(t('deconnecte')); return; }
+    classe.ws = ws;
+    ws.onopen = function () { classe.essais = 0; signalerClasse(); majHUD(); };
+    ws.onmessage = function (ev) {
+      var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.type === 'bienvenue') { classe.prof = d.profs > 0; majHUD(); }
+      else if (d.type === 'prof') { classe.prof = !!d.present; if (d.present) signalerClasse(); majHUD(); }
+      else if (d.type === 'etat?') signalerClasse();
+      else if (d.type === 'message' && d.texte) {
+        var texte = String(d.texte).slice(0, 500);
+        if (estVR()) panneau3D(t('messageProf'), texte, [{ texte: t('ok') }]); else dialogue('📡 ' + t('messageProf'), texte, [{ texte: t('ok') }]);
+      }
+    };
+    ws.onclose = function () {
+      if (classe.ws !== ws) return;
+      classe.ws = null; classe.prof = false; majHUD();
+      if (!classe.code || classe.essais > 20) return;
+      classe.essais++;
+      if (classe.essais === 2) message(t('deconnecte'));
+      setTimeout(function () { if (classe.code === code && !classe.ws) rejoindreClasse(code); }, Math.min(15000, 1500 * classe.essais));
+    };
+    clearInterval(classe.minuterie);
+    classe.minuterie = setInterval(ticRegard, 200);
+    try { sessionStorage.setItem('simfp.salle', code); } catch (e) { /* rien */ }
+  }
+  function quitterClasse(garder) {
+    clearInterval(classe.minuterie);
+    var ws = classe.ws; classe.ws = null; classe.prof = false;
+    if (!garder) { classe.code = ''; try { sessionStorage.removeItem('simfp.salle'); } catch (e) { /* rien */ } }
+    if (ws) try { ws.close(); } catch (e) { /* rien */ }
+    majHUD();
+  }
+  function fenetreClasse() {
+    var champ = h('input', { type: 'text', inputmode: 'numeric', maxlength: '5', placeholder: t('codePh'), value: classe.code || PARAMS.get('salle') || '', style: 'font-size:22px; padding:10px; width:8em; letter-spacing:.25em' });
+    var partir = function () { var c = champ.value.trim(); if (!C.codeSalleValide(c)) { message(t('codeInvalide')); champ.focus(); return; } fermerDialogue(); rejoindreClasse(c); };
+    champ.addEventListener('keydown', function (e) { if (e.key === 'Enter') partir(); });
+    fermerDialogue();
+    var d = $('#dialogue');
+    vider(d);
+    d.appendChild(h('div', {}, [
+      h('h2', { text: '📡 ' + t('classeTitre') }),
+      h('p', { text: t('classeTexte') }),
+      champ,
+      h('div', { 'class': 'choix-dialogue', style: 'margin-top:12px' }, [
+        h('button', { type: 'button', 'class': 'primary', text: t('rejoindre'), onclick: partir }),
+        classe.code ? h('button', { type: 'button', text: t('quitter'), onclick: function () { fermerDialogue(); quitterClasse(); } }) : null,
+        h('button', { type: 'button', text: t('fermer'), onclick: fermerDialogue })
+      ].filter(Boolean))
+    ]));
+    d.hidden = false;
+    setTimeout(function () { champ.focus(); }, 30);
+  }
   function montrerResultat() {
     var r = C.noteScorm(etat.sc, etat.session);
+    if (!etat.session.annonce) { etat.session.annonce = true; evenementClasse('🏁 Terminé : ' + r.pourcent + ' % · ' + (r.reussi ? 'réussi' : 'non réussi'), r.reussi ? 'bon' : 'mauvais'); }
     if (!etat.session.rapporte) { etat.session.rapporte = true; scorm.rapporter(etat.sc, etat.session); }
     var lignes = [];
     var nb = function (x) { return L() === 'en' ? String(x) : String(x).replace('.', ','); };
@@ -814,6 +916,7 @@
     }
     if (etat.sc.tempsLimite && !etat.session.termine) { hud.appendChild(h('span', { 'class': 'chrono-jeu', title: t('tempsRestant') })); setTimeout(ticChrono, 0); }
     if (etat.attente) hud.appendChild(h('span', { 'class': 'attente', text: t('attente') }));
+    if (LECTURE && C.adresseRelais(PARAMS, location)) hud.appendChild(h('button', { type: 'button', 'class': classe.ws ? 'actif' : '', title: classe.ws && !classe.prof ? t('profAbsent') : '', text: classe.code ? t('classeConnectee', { c: classe.code }) + (classe.ws ? (classe.prof ? ' ✓' : ' …') : ' ✕') : t('classe'), onclick: fenetreClasse }));
     if (C.TYPES_MEDIA[s.mediaType].video) {
       hud.appendChild(h('button', { type: 'button', text: t('video'), onclick: function () {
         video.muted = false;
@@ -1556,18 +1659,23 @@
     try { localStorage.setItem('simfp.langue', lg); } catch (e) { /* rien */ }
     document.documentElement.lang = lg === 'fr' ? 'fr-CA' : lg;
     $('#b-recommencer').textContent = t('recommencerHaut');
+    if ($('#b-classe')) $('#b-classe').textContent = t('classe');
     $('#b-ouvrir-eleve').textContent = t('ouvrirZip');
     var titre = $('#titre-lecture'); if (etat.sc) titre.textContent = X(etat.sc, 'titre') + (titre.dataset.eleve ? ' · ' + titre.dataset.eleve : '');
   }
   function languesOffertes() { return ['fr'].concat((etat.sc && etat.sc.langues) || []); }
   function demanderNom(suite) {
     var offertes = languesOffertes();
-    if (scorm.nom() && offertes.length < 2) { suite(); return; }
+    if (scorm.nom() && offertes.length < 2 && !PARAMS.get('salle')) { suite(); return; }
     var d = $('#dialogue');
     vider(d);
     var champ = h('input', { type: 'text', value: nomEleve(), placeholder: t('nomPh'), autocomplete: 'name', style: 'font-size:18px; padding:10px; width:100%; margin:8px 0 14px' });
+    var champCode = h('input', { type: 'text', inputmode: 'numeric', maxlength: '5', value: PARAMS.get('salle') || '', placeholder: t('codePh'), style: 'font-size:18px; padding:10px; width:9em; margin:6px 0 14px; letter-spacing:.2em' });
     var partir = function () {
       var n = champ.value.trim().slice(0, 60);
+      var code = champCode.value.trim();
+      if (code && !C.codeSalleValide(code)) { champCode.focus(); message(t('codeInvalide')); return; }
+      if (code) setTimeout(function () { rejoindreClasse(code); }, 0);
       try { if (n) localStorage.setItem('simfp.eleve', n); } catch (e) { /* rien */ }
       if (n) $('#titre-lecture').dataset.eleve = n;
       d.hidden = true; vider(d); suite();
@@ -1583,6 +1691,8 @@
         langues,
         scorm.nom() ? null : h('p', { text: t('tonNom') }),
         scorm.nom() ? null : champ,
+        C.adresseRelais(PARAMS, location) ? h('p', { 'class': 'small', text: t('codeClasse'), style: 'margin:0' }) : null,
+        C.adresseRelais(PARAMS, location) ? champCode : null,
         h('div', { 'class': 'choix-dialogue' }, [h('button', { type: 'button', 'class': 'primary', text: t('commencer'), onclick: partir })])
       ].filter(Boolean)));
     };
@@ -1615,6 +1725,7 @@
       fetch(PAQUET.zip).then(function (r) { if (!r.ok) throw new Error('Le fichier du scénario est introuvable dans le paquet.'); return r.arrayBuffer(); })
         .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });
     } else if (v.indexOf('biblio:') === 0) {
+      classe.source = v;
       fetch('./bibliotheque-360/' + encodeURIComponent(v.slice(7))).then(function (r) { if (!r.ok) throw new Error('Ce scénario n’est plus dans la bibliothèque.'); return r.arrayBuffer(); })
         .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });
     } else if (v) {
@@ -2068,6 +2179,7 @@
     $('#b-ouvrir-eleve').addEventListener('click', function () { $('#f-ouvrir').click(); });
     var recommencer = function () { if (etat.session) { fermerDialogue(); etat.session = C.creerSession(etat.sc); apresDeplacement(); } };
     $('#b-recommencer').addEventListener('click', recommencer);
+    if (LECTURE && C.adresseRelais(PARAMS, location)) { var bc = $('#b-classe'); bc.hidden = false; bc.addEventListener('click', fenetreClasse); }
     $('#b-recommencer-apercu').addEventListener('click', recommencer);
     $('#f-resultats').addEventListener('change', function (e) { var f = e.target.files; if (f && f.length) importerResultats(Array.prototype.slice.call(f)); e.target.value = ''; });
     $('#f-audio').addEventListener('change', function (e) {
@@ -2107,7 +2219,12 @@
     });
     $('#fenetre').addEventListener('click', function (e) { if (e.target.id === 'fenetre') fermerFenetre(); });
 
-    if (LECTURE) { demarrerLecture(); return; }
+    if (LECTURE) {
+      demarrerLecture();
+      var salle = ''; try { salle = sessionStorage.getItem('simfp.salle') || ''; } catch (e) { salle = ''; }
+      if (C.codeSalleValide(salle) && !PARAMS.get('salle')) rejoindreClasse(salle);
+      return;
+    }
     chargerListe();
     chargerCleTI();
     // Un scénario protégé se verrouille dès qu'on quitte l'onglet (comme dans l'outil 3D).
@@ -2127,7 +2244,7 @@
     });
   }
   // API minimale pour les tests automatisés
-  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, sons: function () { return { scene: !sonScene.paused, boucle: sonScene.loop, point: !sonPoint.paused }; }, exporterScorm: exporterScorm, scorm: scorm, verrouiller: verrouiller, toutExporter: toutExporter, panneauTI: panneauTI };
+  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, sons: function () { return { scene: !sonScene.paused, boucle: sonScene.loop, point: !sonPoint.paused }; }, exporterScorm: exporterScorm, scorm: scorm, rejoindreClasse: rejoindreClasse, classe: classe, verrouiller: verrouiller, toutExporter: toutExporter, panneauTI: panneauTI };
 
   var sc = document.querySelector('a-scene');
   if (sc.hasLoaded) demarrer(); else sc.addEventListener('loaded', demarrer);

@@ -214,6 +214,7 @@
           <nav class="app-switch edition" aria-label="Choisir l’outil">
             <a href="./" title="Simulation en réalité virtuelle dans une pièce 3D">🧊 Simulation 3D</a>
             <span class="actif" aria-current="page" title="Parcours avec vos propres photos et vidéos (360° ou non)">📷 Scénarios 360°</span>
+            <a href="./classe.html" title="Voir en direct ce que font les élèves dans leur casque (code de 5 chiffres)">📡 Classe en direct</a>
           </nav>
           <span id="titre-lecture" class="lecture-seul"></span>
         </div>
@@ -233,6 +234,7 @@
           <button class="primary bouton-enregistrer" type="button" disabled title="Chaque changement est enregistré tout de suite dans ce navigateur">✓ Enregistrement auto</button>
         </div>
         <div class="actions lecture-seul">
+          <button id="b-classe" type="button" hidden>📡 Rejoindre la classe</button>
           <button id="b-recommencer" type="button">↺ Recommencer</button>
           <button id="b-ouvrir-eleve" type="button">Ouvrir un scénario (.zip)</button>
         </div>
@@ -285,7 +287,7 @@
     <div id="toast" role="status" hidden></div>
     <div id="problemes" role="dialog" aria-modal="true" hidden></div>
     <div id="fenetre" role="dialog" aria-modal="true" hidden></div>
-    <script src="./scenarios-core.js?v=2e7a766e6b"></script>
-    <script src="./scenarios-app.js?v=21cec3b0d7"></script>
+    <script src="./scenarios-core.js?v=c4f9b34777"></script>
+    <script src="./scenarios-app.js?v=f7b1b51238"></script>
   </body>
 </html>

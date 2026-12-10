@@ -503,6 +503,16 @@
 
   /* ---------- SCORM 1.2 (Moodle) ---------- */
   var SITE_PUBLIC = 'https://simfp.recitfp.qc.ca/';
+  /* Relais du casting (« Classe en direct ») : met en relation casques et enseignant par un code de 5 chiffres. */
+  var RELAIS_PUBLIC = '';
+  function adresseRelais(params, lieu) {
+    var r = (params && params.get && params.get('relais')) || '';
+    if (!r) try { r = localStorage.getItem('simfp.relais') || ''; } catch (e) { r = ''; }
+    if (!r && lieu && /^(localhost|127\.0\.0\.1)$/.test(lieu.hostname)) r = 'ws://127.0.0.1:8787';
+    return (r || RELAIS_PUBLIC).replace(/\/+$/, '');
+  }
+  function codeSalleValide(c) { return /^\d{5}$/.test(String(c || '').trim()); }
+  function nouveauCodeSalle() { return String(10000 + Math.floor(Math.random() * 90000)); }
   var SEUIL_REUSSITE = 60;
   /* Note : questions réussies du premier coup + objets trouvés, sur ce que l’élève a rencontré. */
   /* Pointage fin : points par choix (défaut : 1 si bonne réponse, sinon 0), par objet (défaut 1). */
@@ -766,7 +776,7 @@
     angleVersPosition: angleVersPosition, positionVersAngle: positionVersAngle,
     resultatEleve: resultatEleve, lireFichierResultats: lireFichierResultats, statsResultats: statsResultats,
     pointsChoix: pointsChoix, pointsObjet: pointsObjet, seuilDe: seuilDe,
-    SITE_PUBLIC: SITE_PUBLIC, SEUIL_REUSSITE: SEUIL_REUSSITE, noteScorm: noteScorm, dureeScorm: dureeScorm, valeursScorm: valeursScorm,
+    SITE_PUBLIC: SITE_PUBLIC, adresseRelais: adresseRelais, codeSalleValide: codeSalleValide, nouveauCodeSalle: nouveauCodeSalle, SEUIL_REUSSITE: SEUIL_REUSSITE, noteScorm: noteScorm, dureeScorm: dureeScorm, valeursScorm: valeursScorm,
     manifesteScorm: manifesteScorm, pageScorm: pageScorm, paquetScorm: paquetScorm, nomPaquetScorm: nomPaquetScorm,
     crc32: crc32, zipCreer: zipCreer, zipLire: zipLire, versOctets: versOctets, versTexte: versTexte
   };
