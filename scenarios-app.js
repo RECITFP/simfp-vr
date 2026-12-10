@@ -1511,6 +1511,18 @@
     });
   }
   /* Le courriel s'ouvre là où l'enseignant le lit (Outlook Web, Gmail ou le logiciel du poste) : aucun lancement imposé. */
+  /* Courriel complet au format .eml (brouillon « X-Unsent ») : destinataire, objet, texte et pièce jointe. */
+  function base64(oct) { var t = ''; for (var i = 0; i < oct.length; i += 0x8000) t += String.fromCharCode.apply(null, oct.subarray(i, i + 0x8000)); return btoa(t); }
+  function courrielEml(a, sujet, corps, nomFichier_, octets) {
+    var limite = 'simfp-' + Math.random().toString(36).slice(2), lignes = function (b) { return b.replace(/.{1,76}/g, '$&\r\n'); };
+    var ascii = nomFichier_.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]/g, '_');
+    return ['To: ' + a, 'Subject: =?UTF-8?B?' + base64(C.versOctets(sujet)) + '?=', 'X-Unsent: 1', 'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="' + limite + '"', '', '--' + limite,
+      'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', lignes(base64(C.versOctets(corps))),
+      '--' + limite, 'Content-Type: application/zip; name="' + ascii + '"',
+      'Content-Disposition: attachment; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(nomFichier_),
+      'Content-Transfer-Encoding: base64', '', lignes(base64(octets)), '--' + limite + '--', ''].join('\r\n');
+  }
   function peutPartager(f) { try { return !!(f && navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { return false; } }
   function choisirCourriel(sujet, corps, nom, octets, fichier) {
     var a = COURRIEL_BIBLIO, e = encodeURIComponent;
@@ -1522,9 +1534,19 @@
       peutPartager(fichier) ? h('div', { 'class': 'card' }, [
         h('button', { type: 'button', 'class': 'primary', text: '📎 Envoyer avec le fichier joint (Mail, Outlook…)', onclick: function () {
           if (navigator.clipboard) navigator.clipboard.writeText(a).catch(function () {});
-          navigator.share({ files: [fichier], title: sujet }).then(function () { fermerFenetre(); message('Dans Mail : collez l’adresse (Cmd+V) dans « À ».'); }, function (err) { if (err && err.name !== 'AbortError') message('Le partage n’a pas fonctionné : utilisez un des choix plus bas.'); });
+          navigator.share({ files: [fichier] }).then(function () { fermerFenetre(); message('Dans Mail : collez l’adresse (Cmd+V) dans « À ».'); }, function (err) { if (err && err.name !== 'AbortError') message('Le partage n’a pas fonctionné : utilisez un des choix plus bas.'); });
         } }),
         h('p', { 'class': 'muted small', style: 'margin:6px 0 0', text: 'Ouvre le menu Partager : choisissez Mail (ou Outlook), le fichier est déjà joint. L’adresse est copiée : dans le champ « À », faites Cmd+V (Ctrl+V sur Windows).' })
+      ]) : null,
+      fichier ? h('div', { 'class': 'card' }, [
+        h('button', { type: 'button', text: '📧 Courriel tout prêt : adresse, objet, texte et fichier (.eml)', onclick: function () {
+          fichier.arrayBuffer().then(function (buf) {
+            var eml = courrielEml(a, sujet, corps.replace(/\n\nLe fichier[^\n]*\n/, '\n\nLe fichier du scénario est joint.\n'), nom, new Uint8Array(buf));
+            telecharger('proposition-' + nom.replace(/\.zip$/, '') + '.eml', new Blob([eml], { type: 'message/rfc822' }));
+            message('Ouvrez le fichier .eml de vos téléchargements.');
+          });
+        } }),
+        h('p', { 'class': 'muted small', style: 'margin:6px 0 0', text: 'Ouvrez le fichier .eml téléchargé (double-clic). Outlook l’ouvre comme un nouveau message prêt à envoyer. Dans Mail : menu Message › Envoyer de nouveau (Cmd+Maj+D), puis Envoyer.' })
       ]) : null,
       h('p', { 'class': 'muted small', text: 'Ou ouvrir un message déjà rempli (il reste à joindre le fichier, qui est dans vos téléchargements) :' }),
       h('div', { 'class': 'ligne' }, [
