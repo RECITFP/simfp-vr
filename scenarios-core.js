@@ -1,0 +1,303 @@
+/* SimFP VR · Scénarios — logique pure (sans DOM), testable dans Node.
+ * Modèle : un scénario = des scènes (photo/vidéo 360 ou plate) contenant des points
+ * interactifs : passage, objet à trouver, information, question à embranchements. */
+(function (racine, fabrique) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique();
+  else racine.ScenariosCore = fabrique();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var TYPES_MEDIA = {
+    photo360: { libelle: 'Photo 360°', video: false, sphere: true },
+    video360: { libelle: 'Vidéo 360°', video: true, sphere: true },
+    photo: { libelle: 'Photo (plate)', video: false, sphere: false },
+    video: { libelle: 'Vidéo (plate)', video: true, sphere: false }
+  };
+  var TYPES_POINT = {
+    navigation: 'Passage vers une autre scène',
+    objet: 'Objet à trouver',
+    info: 'Information',
+    question: 'Question'
+  };
+
+  function genId(prefixe) {
+    return prefixe + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+  }
+  function arrondi(n) { return Math.round(n * 10) / 10; }
+
+  /* ---------- Modèle ---------- */
+  function nouveauScenario() {
+    return { version: 1, titre: 'Mon scénario', depart: null, scenes: [] };
+  }
+  function nouvelleScene(nom) {
+    return { id: genId('s'), nom: nom || 'Nouvelle scène', mediaType: 'photo360', media: null, fin: false, points: [] };
+  }
+  function nouveauChoix(texte, correct) {
+    return { texte: texte, correct: !!correct, cible: null, retro: '' };
+  }
+  function nouveauPoint(type, yaw, pitch) {
+    var p = { id: genId('p'), type: type, libelle: '', yaw: arrondi(yaw || 0), pitch: arrondi(pitch || 0) };
+    if (type === 'navigation') { p.libelle = 'Aller à…'; p.cible = null; p.verrou = false; }
+    else if (type === 'objet') { p.libelle = 'Objet'; p.requis = true; p.texte = ''; }
+    else if (type === 'info') { p.libelle = 'Information'; p.texte = ''; }
+    else if (type === 'question') {
+      p.libelle = 'Question'; p.texte = '';
+      p.choix = [nouveauChoix('Réponse A', true), nouveauChoix('Réponse B', false)];
+    } else throw new Error('Type de point inconnu : ' + type);
+    return p;
+  }
+  function trouverScene(sc, id) {
+    for (var i = 0; i < sc.scenes.length; i++) if (sc.scenes[i].id === id) return sc.scenes[i];
+    return null;
+  }
+  function trouverPoint(scene, id) {
+    for (var i = 0; i < scene.points.length; i++) if (scene.points[i].id === id) return scene.points[i];
+    return null;
+  }
+  /* Retire une scène et nettoie toutes les références qui y menaient. */
+  function supprimerScene(sc, id) {
+    sc.scenes = sc.scenes.filter(function (s) { return s.id !== id; });
+    if (sc.depart === id) sc.depart = sc.scenes.length ? sc.scenes[0].id : null;
+    sc.scenes.forEach(function (s) {
+      s.points.forEach(function (p) {
+        if (p.cible === id) p.cible = null;
+        (p.choix || []).forEach(function (c) { if (c.cible === id) c.cible = null; });
+      });
+    });
+  }
+  /* Rend sûr un scénario lu depuis un fichier ou le stockage local. */
+  function normaliser(brut) {
+    if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
+    var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), depart: brut.depart || null, scenes: [] };
+    brut.scenes.forEach(function (s) {
+      var n = nouvelleScene(String(s.nom || 'Scène'));
+      n.id = String(s.id || n.id);
+      n.mediaType = TYPES_MEDIA[s.mediaType] ? s.mediaType : 'photo360';
+      n.media = s.media && s.media.id ? { id: String(s.media.id), nom: String(s.media.nom || ''), mime: String(s.media.mime || '') } : null;
+      n.fin = !!s.fin;
+      (Array.isArray(s.points) ? s.points : []).forEach(function (p) {
+        if (!TYPES_POINT[p.type]) return;
+        var q = nouveauPoint(p.type, Number(p.yaw) || 0, Number(p.pitch) || 0);
+        q.id = String(p.id || q.id);
+        q.libelle = String(p.libelle != null ? p.libelle : q.libelle);
+        if (p.type === 'navigation') { q.cible = p.cible || null; q.verrou = !!p.verrou; }
+        if (p.type === 'objet') { q.requis = p.requis !== false; q.texte = String(p.texte || ''); }
+        if (p.type === 'info') q.texte = String(p.texte || '');
+        if (p.type === 'question') {
+          q.texte = String(p.texte || '');
+          q.choix = (Array.isArray(p.choix) ? p.choix : []).map(function (c) {
+            return { texte: String(c.texte || ''), correct: !!c.correct, cible: c.cible || null, retro: String(c.retro || '') };
+          });
+        }
+        n.points.push(q);
+      });
+      sc.scenes.push(n);
+    });
+    if (!trouverScene(sc, sc.depart)) sc.depart = sc.scenes.length ? sc.scenes[0].id : null;
+    return sc;
+  }
+
+  /* ---------- Validation ---------- */
+  function accessibles(sc) {
+    var vus = {}, file = [];
+    if (sc.depart && trouverScene(sc, sc.depart)) { vus[sc.depart] = true; file.push(sc.depart); }
+    while (file.length) {
+      var s = trouverScene(sc, file.shift());
+      s.points.forEach(function (p) {
+        var cibles = [];
+        if (p.type === 'navigation' && p.cible) cibles.push(p.cible);
+        (p.choix || []).forEach(function (c) { if (c.cible) cibles.push(c.cible); });
+        cibles.forEach(function (id) { if (!vus[id] && trouverScene(sc, id)) { vus[id] = true; file.push(id); } });
+      });
+    }
+    return vus;
+  }
+  /* Retourne [{niveau:'erreur'|'avert', message, sceneId}]. Les erreurs empêchent de jouer. */
+  function valider(sc) {
+    var l = [];
+    function add(niveau, message, sceneId) { l.push({ niveau: niveau, message: message, sceneId: sceneId || null }); }
+    if (!sc.scenes.length) { add('erreur', 'Le scénario ne contient aucune scène.'); return l; }
+    if (!trouverScene(sc, sc.depart)) add('erreur', 'Aucune scène de départ.');
+    var atteintes = accessibles(sc);
+    var uneFin = false;
+    sc.scenes.forEach(function (s) {
+      var nom = '« ' + s.nom + ' »';
+      if (!s.media) add('erreur', 'La scène ' + nom + ' n’a pas de média.', s.id);
+      if (s.fin) uneFin = true;
+      if (!atteintes[s.id]) add('avert', 'La scène ' + nom + ' ne peut pas être atteinte depuis le départ.', s.id);
+      s.points.forEach(function (p) {
+        var nomP = '« ' + (p.libelle || p.type) + ' » (' + nom + ')';
+        if (p.type === 'navigation' && !(p.cible && trouverScene(sc, p.cible))) add('erreur', 'Le passage ' + nomP + ' ne mène à aucune scène.', s.id);
+        if (p.type === 'question') {
+          if (!p.texte.trim()) add('erreur', 'La question ' + nomP + ' n’a pas d’énoncé.', s.id);
+          if (p.choix.length < 2) add('erreur', 'La question ' + nomP + ' doit avoir au moins deux choix.', s.id);
+          if (p.choix.some(function (c) { return !c.texte.trim(); })) add('erreur', 'Un choix de la question ' + nomP + ' est vide.', s.id);
+          if (!p.choix.some(function (c) { return c.correct; })) add('avert', 'La question ' + nomP + ' n’a pas de bonne réponse.', s.id);
+        }
+      });
+    });
+    if (!uneFin) add('avert', 'Aucune scène n’est marquée comme fin : l’élève ne verra pas de résultat final.');
+    return l;
+  }
+
+  /* ---------- Session de jeu ---------- */
+  function creerSession(sc) {
+    var dep = trouverScene(sc, sc.depart) || sc.scenes[0];
+    if (!dep) return null;
+    return { sceneId: dep.id, objets: [], reponses: [], visitees: [dep.id], termine: !!dep.fin };
+  }
+  function sceneCourante(sc, session) { return trouverScene(sc, session.sceneId); }
+  function objetsRequis(scene) {
+    return scene.points.filter(function (p) { return p.type === 'objet' && p.requis !== false; });
+  }
+  function objetsManquants(scene, session) {
+    return objetsRequis(scene).filter(function (p) { return session.objets.indexOf(p.id) < 0; });
+  }
+  function questionTerminee(session, p) {
+    var reps = session.reponses.filter(function (r) { return r.pointId === p.id; });
+    if (reps.some(function (r) { return r.correct; })) return true;
+    return reps.length > 0 && !p.choix.some(function (c) { return c.correct; });
+  }
+  function estVerrouille(sc, session, p) {
+    return p.type === 'navigation' && !!p.verrou && objetsManquants(sceneCourante(sc, session), session).length > 0;
+  }
+  function pointsAffiches(sc, session) {
+    return sceneCourante(sc, session).points.filter(function (p) {
+      if (p.type === 'objet') return session.objets.indexOf(p.id) < 0;
+      if (p.type === 'question') return !questionTerminee(session, p);
+      return true;
+    });
+  }
+  function aller(sc, session, sceneId) {
+    var s = trouverScene(sc, sceneId);
+    if (!s) return false;
+    session.sceneId = s.id;
+    if (session.visitees.indexOf(s.id) < 0) session.visitees.push(s.id);
+    if (s.fin) session.termine = true;
+    return true;
+  }
+  function ramasser(sc, session, pointId) {
+    if (session.objets.indexOf(pointId) < 0) session.objets.push(pointId);
+  }
+  function naviguer(sc, session, pointId) {
+    var p = trouverPoint(sceneCourante(sc, session), pointId);
+    if (!p || p.type !== 'navigation') return { ok: false, message: 'Passage introuvable.' };
+    var manq = objetsManquants(sceneCourante(sc, session), session).length;
+    if (p.verrou && manq > 0) return { ok: false, message: 'Il te manque encore ' + manq + (manq > 1 ? ' objets' : ' objet') + ' dans cette scène.' };
+    if (!aller(sc, session, p.cible)) return { ok: false, message: 'Ce passage ne mène nulle part.' };
+    return { ok: true };
+  }
+  /* Enregistre la réponse ; l’appelant décide quand suivre l’embranchement (cible). */
+  function repondre(sc, session, pointId, indexChoix) {
+    var scene = sceneCourante(sc, session);
+    var p = trouverPoint(scene, pointId);
+    var c = p && p.choix ? p.choix[indexChoix] : null;
+    if (!c) return null;
+    session.reponses.push({ sceneId: scene.id, pointId: p.id, choix: indexChoix, correct: !!c.correct });
+    return { correct: !!c.correct, retro: c.retro || '', cible: c.cible && trouverScene(sc, c.cible) ? c.cible : null };
+  }
+  function resultat(sc, session) {
+    var questions = {}, objets = 0, objetsTotal = 0, bonnes = {};
+    session.visitees.forEach(function (id) {
+      var s = trouverScene(sc, id);
+      if (!s) return;
+      s.points.forEach(function (p) {
+        if (p.type === 'question') questions[p.id] = true;
+        if (p.type === 'objet') { objetsTotal++; if (session.objets.indexOf(p.id) >= 0) objets++; }
+      });
+    });
+    session.reponses.forEach(function (r) { if (r.correct) bonnes[r.pointId] = true; });
+    return {
+      questionsTotal: Object.keys(questions).length,
+      questionsReussies: Object.keys(bonnes).length,
+      tentatives: session.reponses.length,
+      objetsTrouves: objets,
+      objetsTotal: objetsTotal,
+      parcours: session.visitees.map(function (id) { var s = trouverScene(sc, id); return s ? s.nom : id; })
+    };
+  }
+
+  /* ---------- Géométrie : yaw/pitch (degrés) <-> position, caméra face à -Z ---------- */
+  function angleVersPosition(yaw, pitch, r) {
+    var y = yaw * Math.PI / 180, p = pitch * Math.PI / 180;
+    return { x: -r * Math.sin(y) * Math.cos(p), y: r * Math.sin(p), z: -r * Math.cos(y) * Math.cos(p) };
+  }
+  function positionVersAngle(x, y, z) {
+    var r = Math.sqrt(x * x + y * y + z * z) || 1;
+    return { yaw: arrondi(Math.atan2(-x, -z) * 180 / Math.PI), pitch: arrondi(Math.asin(y / r) * 180 / Math.PI) };
+  }
+
+  /* ---------- ZIP minimal (sans compression) pour partager un scénario + ses médias ---------- */
+  var TABLE_CRC = (function () {
+    var t = [], c, n, k;
+    for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(oct) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < oct.length; i++) c = TABLE_CRC[(c ^ oct[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function versOctets(texte) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(texte);
+    return Uint8Array.from(Buffer.from(texte, 'utf8'));
+  }
+  function versTexte(oct) {
+    if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(oct);
+    return Buffer.from(oct).toString('utf8');
+  }
+  /* entrees : [{nom: 'a/b.txt', donnees: Uint8Array}] -> Uint8Array */
+  function zipCreer(entrees) {
+    var parts = [], central = [], decalage = 0;
+    function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+    function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    entrees.forEach(function (e) {
+      var nom = versOctets(e.nom), crc = crc32(e.donnees), t = e.donnees.length;
+      var local = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x5821), u32(crc), u32(t), u32(t), u16(nom.length), u16(0));
+      parts.push(Uint8Array.from(local), nom, e.donnees);
+      central.push(Uint8Array.from([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x5821), u32(crc), u32(t), u32(t), u16(nom.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(decalage))), nom);
+      decalage += local.length + nom.length + t;
+    });
+    var tailleCentral = 0;
+    central.forEach(function (c) { tailleCentral += c.length; parts.push(c); });
+    parts.push(Uint8Array.from([].concat(u32(0x06054b50), u16(0), u16(0), u16(entrees.length), u16(entrees.length), u32(tailleCentral), u32(decalage), u16(0))));
+    var total = 0;
+    parts.forEach(function (p) { total += p.length; });
+    var sortie = new Uint8Array(total), pos = 0;
+    parts.forEach(function (p) { sortie.set(p, pos); pos += p.length; });
+    return sortie;
+  }
+  /* Uint8Array -> [{nom, donnees}] ; seules les entrées non compressées sont lues. */
+  function zipLire(oct) {
+    var dv = new DataView(oct.buffer, oct.byteOffset, oct.byteLength);
+    var fin = -1, i;
+    for (i = oct.length - 22; i >= Math.max(0, oct.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+    }
+    if (fin < 0) throw new Error('Ce fichier n’est pas une archive ZIP valide.');
+    var n = dv.getUint16(fin + 10, true), pos = dv.getUint32(fin + 16, true), sortie = [];
+    for (i = 0; i < n; i++) {
+      if (dv.getUint32(pos, true) !== 0x02014b50) throw new Error('Archive ZIP endommagée.');
+      var methode = dv.getUint16(pos + 10, true), taille = dv.getUint32(pos + 24, true);
+      var lNom = dv.getUint16(pos + 28, true), lExtra = dv.getUint16(pos + 30, true), lCom = dv.getUint16(pos + 32, true);
+      var off = dv.getUint32(pos + 42, true);
+      var nom = versTexte(oct.subarray(pos + 46, pos + 46 + lNom));
+      if (methode !== 0) throw new Error('Archive compressée non prise en charge : exporte à nouveau depuis l’éditeur.');
+      var debut = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      sortie.push({ nom: nom, donnees: oct.subarray(debut, debut + taille) });
+      pos += 46 + lNom + lExtra + lCom;
+    }
+    return sortie;
+  }
+
+  return {
+    TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
+    nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
+    trouverScene: trouverScene, trouverPoint: trouverPoint, supprimerScene: supprimerScene, normaliser: normaliser,
+    valider: valider, accessibles: accessibles,
+    creerSession: creerSession, sceneCourante: sceneCourante, objetsManquants: objetsManquants, estVerrouille: estVerrouille,
+    pointsAffiches: pointsAffiches, aller: aller, ramasser: ramasser, naviguer: naviguer, repondre: repondre, resultat: resultat,
+    angleVersPosition: angleVersPosition, positionVersAngle: positionVersAngle,
+    crc32: crc32, zipCreer: zipCreer, zipLire: zipLire, versOctets: versOctets, versTexte: versTexte
+  };
+});

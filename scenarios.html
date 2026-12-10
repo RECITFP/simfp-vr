@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr-CA">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SimFP VR · Scénarios 360°</title>
+    <style>
+      :root { --fond: #0e1418; --carte: #141e26; --bord: #2c3842; --texte: #e6edf3; --doux: #93a1ad; --bleu: #4aa3ff; --vert: #9cd67a; --jaune: #ffd166; --rouge: #ff7b7b; --violet: #c792ea; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: -apple-system, "Segoe UI", system-ui, sans-serif; font-size: 15px; }
+      body { display: flex; flex-direction: column; overflow: hidden; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { border: 0; border-radius: 9px; padding: 7px 12px; background: var(--bord); cursor: pointer; }
+      button:hover { filter: brightness(1.15); }
+      button.principal { background: var(--bleu); color: #0b1620; font-weight: 700; }
+      button.danger { background: #4a2a2a; color: #ffc9c9; }
+      button.actif { outline: 2px solid var(--jaune); }
+      button:disabled { opacity: .45; cursor: default; }
+      input[type=text], textarea, select { width: 100%; background: var(--fond); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px; }
+      textarea { min-height: 70px; resize: vertical; }
+      label { display: block; font-size: 13px; color: var(--doux); margin: 10px 0 3px; }
+      label.case { display: flex; gap: 8px; align-items: center; color: var(--texte); margin: 8px 0; }
+      h2 { font-size: 15px; margin: 0 0 6px; }
+      #barre { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--carte); border-bottom: 1px solid var(--bord); flex-wrap: wrap; }
+      #barre strong { font-size: 16px; }
+      #retour { color: #9fc7ff; text-decoration: none; font-size: 14px; border: 1px solid var(--bord); border-radius: 9px; padding: 6px 10px; }
+      #retour:hover { background: var(--bord); }
+      #titre { max-width: 260px; }
+      #barre .espace { flex: 1; }
+      #zone { flex: 1; display: flex; min-height: 0; }
+      aside { width: 290px; padding: 12px; background: var(--carte); overflow-y: auto; flex: none; }
+      #gauche { border-right: 1px solid var(--bord); }
+      #droite { border-left: 1px solid var(--bord); width: 330px; }
+      #centre { flex: 1; position: relative; min-width: 0; }
+      #centre a-scene { position: absolute; inset: 0; }
+      body[data-mode=play] aside, body[data-mode=play] #outils { display: none; }
+      body[data-mode=edit] #hud { display: none; }
+      .liste-scenes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      .liste-scenes button { width: 100%; text-align: left; background: var(--fond); border: 1px solid var(--bord); }
+      .liste-scenes button.courante { border-color: var(--bleu); background: #16293a; }
+      .pastille { font-size: 11px; background: var(--bord); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+      .carte { border: 1px solid var(--bord); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: var(--fond); }
+      .ligne { display: flex; gap: 6px; align-items: center; }
+      .ligne > * { flex: none; }
+      .ligne > input[type=text], .ligne > select { flex: 1; min-width: 0; }
+      .pb { color: var(--rouge); font-size: 13px; margin: 3px 0; cursor: pointer; }
+      .pb.avert { color: var(--jaune); }
+      .ok { color: var(--vert); font-size: 13px; }
+      .doux { color: var(--doux); font-size: 13px; }
+      #outils { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 12px; padding: 6px; flex-wrap: wrap; justify-content: center; max-width: 94%; }
+      #astuce { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 10px; padding: 6px 12px; font-size: 13px; color: var(--doux); max-width: 90%; text-align: center; }
+      #hud { position: absolute; top: 10px; left: 12px; z-index: 5; background: rgba(20,30,38,.9); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+      #dialogue { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
+      #dialogue[hidden], #toast[hidden], #problemes[hidden] { display: none; }
+      #dialogue > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 22px; width: min(520px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; }
+      #dialogue h2 { font-size: 20px; }
+      #dialogue p { font-size: 17px; line-height: 1.45; white-space: pre-wrap; }
+      #dialogue .choix { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      #dialogue .choix button { text-align: left; padding: 12px 14px; font-size: 16px; }
+      #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 40; background: #1a2229; border: 1px solid var(--bleu); border-radius: 12px; padding: 10px 18px; font-size: 16px; }
+      #problemes { position: fixed; inset: 0; z-index: 35; background: rgba(8,12,16,.7); display: flex; align-items: center; justify-content: center; }
+      #problemes > div { background: #1a2229; border: 1px solid var(--bord); border-radius: 16px; padding: 20px; width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; }
+      #credit { font-size: 12px; color: var(--doux); padding: 4px 12px; border-top: 1px solid var(--bord); background: var(--carte); }
+      #credit a { color: #9fc7ff; }
+      #video-cache { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+      @media (max-width: 900px) { aside { width: 220px; } #droite { width: 250px; } }
+    </style>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  </head>
+  <body data-mode="edit">
+    <header id="barre">
+      <a id="retour" href="./" title="Retour à l’éditeur de simulation VR">← Simulation VR</a>
+      <strong>SimFP VR · Scénarios 360°</strong>
+      <input id="titre" type="text" aria-label="Titre du scénario" />
+      <span class="espace"></span>
+      <button id="b-exemple" type="button">Charger l’exemple</button>
+      <button id="b-nouveau" type="button">Nouveau</button>
+      <button id="b-ouvrir" type="button">Ouvrir (.zip)</button>
+      <button id="b-export" type="button">Exporter (.zip)</button>
+      <button id="b-jouer" class="principal" type="button">▶ Jouer</button>
+      <button id="b-editer" type="button" hidden>✎ Retour à l’édition</button>
+      <input id="f-ouvrir" type="file" accept=".zip" hidden />
+    </header>
+    <main id="zone">
+      <aside id="gauche" aria-label="Scènes"></aside>
+      <section id="centre">
+        <div id="outils" role="toolbar" aria-label="Ajouter un point interactif"></div>
+        <div id="astuce"></div>
+        <div id="hud" aria-live="polite"></div>
+        <a-scene embedded cursor="rayOrigin: mouse" raycaster="objects: .clickable; far: 500" vr-mode-ui="enabled: true" loading-screen="enabled: false" background="color: #0e1418">
+          <a-camera id="camera" position="0 1.6 0" wasd-controls-enabled="false" look-controls="touchEnabled: true; magicWindowTrackingEnabled: true">
+            <a-entity id="gaze" cursor="fuse: true; fuseTimeout: 1500" raycaster="objects: .clickable; far: 500" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.02" material="color: white; shader: flat; opacity: .85" visible="false"></a-entity>
+          </a-camera>
+          <a-entity id="manette-d" laser-controls="hand: right" raycaster="objects: .clickable; far: 500"></a-entity>
+          <a-entity id="manette-g" laser-controls="hand: left" raycaster="objects: .clickable; far: 500"></a-entity>
+          <a-entity id="monde"></a-entity>
+          <a-entity id="panneau3d"></a-entity>
+        </a-scene>
+      </section>
+      <aside id="droite" aria-label="Propriétés"></aside>
+    </main>
+    <div id="credit">© 2026 RÉCIT FP · Gratuit · Licence <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · Tout est enregistré dans ce navigateur ; partagez vos scénarios avec « Exporter (.zip) ».</div>
+    <video id="video-cache" playsinline webkit-playsinline loop crossorigin="anonymous"></video>
+    <div id="dialogue" role="dialog" aria-modal="true" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <div id="problemes" role="dialog" aria-modal="true" hidden></div>
+    <script src="./scenarios-core.js"></script>
+    <script src="./scenarios-app.js"></script>
+  </body>
+</html>
