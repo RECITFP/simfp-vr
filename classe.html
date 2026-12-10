@@ -120,6 +120,8 @@
       .eleve:hover { border-color: var(--accent); }
       .eleve.choisi { border: 2px solid var(--accent); padding: 9px 11px; }
       .eleve.parti { opacity: .45; }
+      #flux { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0b1116; z-index: 2; }
+      .eleve .vignette { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin-bottom: 6px; background: #0b1116; }
       .eleve strong { display: block; font-size: 1.05em; }
       .eleve .barre { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0; overflow: hidden; }
       .eleve .barre i { display: block; height: 100%; background: var(--accent); }
@@ -148,7 +150,7 @@
           <h2 style="margin-top:0">Code de la classe</h2>
           <div id="code" class="code-salle">·····</div>
           <div id="connexion" class="etat-connexion">Connexion…</div>
-          <p class="muted small">Dans le casque, l’élève ouvre le scénario, touche « 📡 Rejoindre la classe » et entre ce code. Ça fonctionne aussi à distance (élève à la maison). Rien n’est enregistré : vous voyez seulement ce qui se passe pendant que cette page est ouverte.</p>
+          <p class="muted small">Dans le casque, l’élève ouvre la Simulation 3D ou un Scénario 360°, touche « 📡 Rejoindre la classe » et entre ce code. Ça fonctionne aussi à distance (élève à la maison). Rien n’est enregistré : vous voyez seulement ce qui se passe pendant que cette page est ouverte.</p>
           <div class="ligne"><button id="b-nouveau-code" type="button">Nouveau code</button><button id="b-copier" type="button">Copier le code</button></div>
         </div>
         <div class="card">
@@ -165,11 +167,11 @@
         </div>
       </section>
       <section>
-        <div id="vue"><div class="vide" id="vue-vide">En attente des casques…<br />Les élèves apparaîtront ici dès qu’ils entrent le code.</div><div class="bandeau" id="bandeau"></div></div>
+        <div id="vue"><img id="flux" alt="Ce que voit l’élève" hidden /><div class="vide" id="vue-vide">En attente des casques…<br />Les élèves apparaîtront ici dès qu’ils entrent le code.</div><div class="bandeau" id="bandeau"></div></div>
         <div id="grille" class="grille"></div>
       </section>
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
-    <script src="./classe.js?v=cfe7a07e8e"></script>
+    <script src="./classe.js?v=db30f3a5fb"></script>
   </body>
 </html>

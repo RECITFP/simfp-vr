@@ -57,8 +57,21 @@
     else if (d.type === 'regard') { e.regard = { yaw: d.yaw, pitch: d.pitch, sceneId: d.sceneId }; if (e.etat && d.sceneId && d.sceneId !== e.etat.sceneId) envoyer({ type: 'etat?', a: e.id }); }
     else if (d.type === 'evt') { e.evts.unshift({ texte: d.texte, ton: d.ton, quand: new Date() }); e.evts.length = Math.min(e.evts.length, 60); if (e.id === choisi) rendreJournal(); }
     else if (d.type === 'depart') { e.parti = true; }
+    else if (d.type === 'image') { recevoirImage(e, d); return; }
     if (d.type !== 'regard') { rendreGrilleBientot(); if (e.id === choisi) rendreVue(); }
   }
+
+  /* ---------- Simulation 3D : le casque envoie des images de ce que voit l'élève ---------- */
+  function recevoirImage(e, d) {
+    if (typeof d.data !== 'string' || d.data.indexOf('data:image/jpeg;base64,') !== 0) return;
+    e.image = d.data; e.imageQuand = Date.now();
+    var v = document.querySelector('img[data-vignette="' + e.id + '"]');
+    if (v) { v.src = d.data; v.hidden = false; }
+    if (e.id === choisi && e.etat && e.etat.mode === '3d') { var f = $('#flux'); f.src = d.data; f.hidden = false; vide(''); }
+  }
+  // Le casque choisi envoie des images souvent ; les autres, une vignette de temps en temps.
+  function signalerVu() { envoyer({ type: 'voir', id: choisi || '' }); }
+  setInterval(signalerVu, 5000);
 
   /* ---------- Cartes des élèves ---------- */
   var minuterieGrille = null;
@@ -73,17 +86,18 @@
     liste.forEach(function (e) {
       var s = e.etat, dernier = e.evts[0];
       g.appendChild(h('button', { type: 'button', 'class': 'eleve' + (e.id === choisi ? ' choisi' : '') + (e.parti ? ' parti' : ''), onclick: function () { choisir(e.id); } }, [
+        s.mode === '3d' ? h('img', { 'class': 'vignette', 'data-vignette': e.id, alt: '', src: e.image || null, hidden: e.image ? null : '' }) : null,
         h('strong', { text: (s.nom || '—') + (e.parti ? ' (parti)' : '') }),
-        h('div', { 'class': 'muted small', text: s.scenario ? s.scenario.titre : '' }),
+        h('div', { 'class': 'muted small', text: (s.mode === '3d' ? '🧊 ' : '📷 ') + (s.scenario ? s.scenario.titre : (s.mode === '3d' ? 'Simulation 3D' : '')) }),
         h('div', { 'class': 'small', text: '📍 ' + (s.scene || '—') + (s.objets ? ' · ★ ' + s.objets : '') }),
         h('div', { 'class': 'barre' }, [h('i', { style: 'width:' + Math.max(0, Math.min(100, s.pourcent || 0)) + '%' })]),
-        h('div', { 'class': 'small', text: (s.termine ? (s.reussi ? '🏁 Réussi · ' : '🏁 Non réussi · ') : '') + (s.pourcent || 0) + ' % · ' + (s.reponses || 0) + ' réponse(s)' }),
+        h('div', { 'class': 'small', text: (s.termine ? (s.reussi ? '🏁 Réussi · ' : '🏁 Non réussi · ') : '') + (s.mode === '3d' ? 'Score ' + (s.score || '—') + ' · ' + (s.reponses || 0) + ' décision(s)' : (s.pourcent || 0) + ' % · ' + (s.reponses || 0) + ' réponse(s)') }),
         dernier ? h('div', { 'class': 'evt ' + (dernier.ton || ''), text: dernier.texte }) : null
       ]));
     });
     $('#b-msg-eleve').disabled = !choisi || !eleves[choisi] || eleves[choisi].parti;
   }
-  function choisir(id) { choisi = id; rendreGrille(); rendreVue(); rendreJournal(); }
+  function choisir(id) { choisi = id; signalerVu(); rendreGrille(); rendreVue(); rendreJournal(); }
   function rendreJournal() {
     var j = $('#journal'), e = eleves[choisi];
     vider(j);
@@ -170,11 +184,20 @@
   function vide(texte) { var v = $('#vue-vide'); v.hidden = !texte; if (texte) v.textContent = texte; }
   function rendreVue() {
     var e = eleves[choisi];
-    if (!e || !e.etat) { vide(Object.keys(eleves).length ? 'Choisissez un élève.' : 'En attente des casques…\nLes élèves apparaîtront ici dès qu’ils entrent le code.'); bandeau([]); return; }
+    if (!e || !e.etat) { $('#flux').hidden = true; vide(Object.keys(eleves).length ? 'Choisissez un élève.' : 'En attente des casques…\nLes élèves apparaîtront ici dès qu’ils entrent le code.'); bandeau([]); return; }
     var s = e.etat;
+    if (s.mode === '3d') {
+      bandeau(['👤 ' + s.nom, '🧊 ' + (s.scenario ? s.scenario.titre : 'Choix du scénario'), '📍 ' + (s.scene || '—'), s.score ? 'Score ' + s.score : '', e.parti ? 'parti' : '']);
+      if (scene3d) scene3d.style.display = 'none';
+      var f = $('#flux');
+      if (e.image) { f.src = e.image; f.hidden = false; vide(''); } else { f.hidden = true; vide('Image en attente du casque…'); }
+      return;
+    }
+    $('#flux').hidden = true;
+    if (scene3d) scene3d.style.display = '';
     bandeau(['👤 ' + s.nom, '📍 ' + (s.scene || '—'), s.objets ? '★ ' + s.objets : '', (s.pourcent || 0) + ' %', e.parti ? 'parti' : '']);
     charger(s.scenario).then(function (r) {
-      if (eleves[choisi] !== e) return;
+      if (eleves[choisi] !== e || (e.etat && e.etat.mode === '3d')) return;
       if (!r) { vide('La vue n’est pas disponible : le scénario « ' + (s.scenario ? s.scenario.titre : '?') + ' » n’est pas sur cet ordinateur.\nOuvrez-le dans Scénarios 360° (Importer ou bibliothèque), puis revenez ici. Les actions de l’élève s’affichent quand même.'); return; }
       var sc = C.trouverScene(r.sc, s.sceneId);
       if (!sc) { vide('Scène inconnue dans votre copie du scénario.'); return; }

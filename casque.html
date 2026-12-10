@@ -27,20 +27,41 @@
       #nom-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
       #nom-carte input { font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
       #nom-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; padding: 10px; }
+      #classe-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,12,16,0.75); }
+      #classe-boite.ouvert { display: flex; }
+      #classe-carte { background: #1a2229; border: 1px solid #2c3842; border-radius: 16px; padding: 24px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+      #classe-carte h2 { margin: 0; font-size: 22px; }
+      #classe-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
+      #classe-carte input, #nom-code { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
+      #classe-carte button { font: inherit; border: 0; border-radius: 9px; padding: 8px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; }
+      #classe-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; padding: 10px; }
+      .code-classe { display: flex; flex-direction: column; gap: 6px; color: #93a1ad; font-size: 14px; }
+      .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #93a1ad; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-BhMKHJcz.js"></script>
+    <script type="module" crossorigin src="./assets/casque-D2-7wpqH.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rooms-Cdpnl3KA.js">
   </head>
   <body>
     <div id="status">Chargement…</div>
-    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button></div>
+    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button> <button id="classe" type="button" hidden>📡 Rejoindre la classe</button></div>
     <div id="nom" role="dialog" aria-modal="true" aria-labelledby="nom-titre">
       <form id="nom-carte">
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
         <p>Ton prénom s'affiche sur le panneau, dans les dialogues et sur ton résultat, pour distinguer les élèves.</p>
         <input id="nom-champ" maxlength="40" autocomplete="given-name" placeholder="Prénom (et nom)" required />
+        <label class="code-classe">Code de la classe (si ton enseignant t’en a donné un)<input id="nom-code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="5 chiffres" autocomplete="off" /></label>
         <button class="ok" type="submit">Commencer</button>
+      </form>
+    </div>
+    <div id="classe-boite" class="boite" role="dialog" aria-modal="true" aria-labelledby="classe-titre">
+      <form id="classe-carte" class="carte">
+        <h2 id="classe-titre">📡 Classe en direct</h2>
+        <p>Entre le code affiché par ton enseignant : il verra ce que tu vois et ce que tu fais dans la simulation. Rien n’est enregistré.</p>
+        <input id="classe-code" inputmode="numeric" maxlength="5" placeholder="5 chiffres" autocomplete="off" />
+        <button class="ok" type="submit">Rejoindre</button>
+        <button id="classe-quitter" type="button" hidden>Quitter la classe</button>
+        <button id="classe-annuler" type="button">Annuler</button>
       </form>
     </div>
     <div id="ui"><button id="enter" disabled>Entrer en réalité virtuelle</button></div>
