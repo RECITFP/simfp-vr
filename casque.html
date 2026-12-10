@@ -52,12 +52,12 @@
       .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #93a1ad; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-Ci5nbWtx.js"></script>
+    <script type="module" crossorigin src="./assets/casque-CTEWPF77.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rooms-s75NFZ35.js">
   </head>
   <body>
     <div id="status">Chargement…</div>
-    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button> <button id="classe" type="button" hidden>📡 Rejoindre la classe</button> <button id="duo" type="button" hidden title="Deux élèves dans la même mise en situation">👥 Duo</button></div>
+    <div id="eleve">Élève : <strong id="eleve-nom">—</strong> <button id="eleve-modifier" type="button">Modifier</button> <button id="asseoir" type="button" title="Touche C">S'asseoir</button> <button id="pencher" type="button" title="Se pencher vers le patient (touche P)">Se pencher</button> <button id="voix" type="button" title="Les personnages parlent à voix haute">🔊 Voix</button> <button id="ambiance" type="button" title="Bruits d'ambiance du lieu">🔈 Ambiance</button> <button id="tablette" type="button" title="Afficher ou masquer la tablette (touche T)">📱 Masquer la tablette</button> <button id="classe" type="button" hidden>📡 Rejoindre la classe</button> <button id="duo" type="button" hidden title="Deux élèves dans la même mise en situation">👥 Duo</button> <button id="micro" type="button" hidden>🎙️ Micro</button></div>
     <div id="nom" role="dialog" aria-modal="true" aria-labelledby="nom-titre">
       <form id="nom-carte">
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
@@ -80,7 +80,7 @@
     <div id="duo-boite" class="boite" role="dialog" aria-modal="true" aria-labelledby="duo-titre">
       <form id="duo-carte" class="carte">
         <h2 id="duo-titre">👥 Duo</h2>
-        <p>Deux élèves, chacun dans son casque (même à distance), dans la même mise en situation. L’un fait les choix (intervenant), l’autre joue la personne : patient, client…</p>
+        <p>Deux élèves, chacun dans son casque (même à distance), dans la même mise en situation. L’un fait les choix (intervenant), l’autre joue la personne : patient, client… Vous vous entendez par le micro du casque : accepte l’accès au micro quand le navigateur le demande.</p>
         <div id="duo-actif" hidden><div id="duo-etat"></div><button id="duo-quitter" type="button">Quitter le duo</button></div>
         <div id="duo-nouveau">
           <strong>Créer un duo</strong>
