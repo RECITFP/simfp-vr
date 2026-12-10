@@ -536,6 +536,58 @@
     if (r && document.activeElement !== r) r.value = String(t);
     z.querySelector('.chrono').textContent = C.texteTemps(t).replace(/\.\d$/, '') + ' / ' + C.texteTemps(d).replace(/\.\d$/, '');
   }
+  /* Texte dans la scène 3D : dessiné dans une image avec la police de l'appareil (accents, aucun téléchargement).
+   * Remplace a-text, dont la police vient d'un autre site (souvent bloqué dans les écoles) et n'a pas d'accents.
+   * Retourne un plan centré ; .hauteur donne sa hauteur en mètres. */
+  var PX_M = 420;
+  function lignesTexte(g, texte, largeurPx) {
+    var lignes = [];
+    String(texte || '').split('\n').forEach(function (par) {
+      var ligne = '';
+      par.split(/\s+/).filter(Boolean).forEach(function (mot) {
+        var essai = ligne ? ligne + ' ' + mot : mot;
+        if (ligne && g.measureText(essai).width > largeurPx) { lignes.push(ligne); ligne = mot; } else ligne = essai;
+      });
+      lignes.push(ligne);
+    });
+    return lignes;
+  }
+  function texte3D(texte, o) {
+    o = o || {};
+    var largeur = o.largeur || 2, taille = o.taille || 0.075, pad = o.fond ? taille * 0.5 : taille * 0.15;
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    var police = (o.gras ? '700 ' : '400 ') + Math.round(taille * PX_M) + 'px -apple-system, "Segoe UI", Roboto, system-ui, sans-serif';
+    g.font = police;
+    var lignes = lignesTexte(g, texte, (largeur - pad * 2) * PX_M);
+    if (o.maxLignes && lignes.length > o.maxLignes) { lignes = lignes.slice(0, o.maxLignes); lignes[lignes.length - 1] += '…'; }
+    var interligne = taille * 1.3, hauteur = o.hauteur || (lignes.length * interligne + pad * 2);
+    if (o.ajuster) { var plusLarge = 0; lignes.forEach(function (l) { plusLarge = Math.max(plusLarge, g.measureText(l).width); }); largeur = Math.min(largeur, plusLarge / PX_M + pad * 2 + taille * 0.2); }
+    c.width = Math.max(4, Math.round(largeur * PX_M)); c.height = Math.max(4, Math.round(hauteur * PX_M));
+    var plan = h('a-plane', { width: String(largeur), height: String(hauteur), material: 'shader: flat; transparent: true; side: double; color: #ffffff', position: o.position || '0 0 0.01' });
+    if (o.classe) plan.setAttribute('class', o.classe);
+    function dessiner(fond) {
+      g.clearRect(0, 0, c.width, c.height);
+      if (fond) { g.fillStyle = fond; var r = Math.min(c.height / 2, taille * PX_M * 0.5); g.beginPath(); g.moveTo(r, 0); g.arcTo(c.width, 0, c.width, c.height, r); g.arcTo(c.width, c.height, 0, c.height, r); g.arcTo(0, c.height, 0, 0, r); g.arcTo(0, 0, c.width, 0, r); g.closePath(); g.fill(); }
+      g.font = police; g.fillStyle = o.couleur || '#ffffff'; g.textBaseline = 'middle';
+      g.textAlign = o.align === 'left' ? 'left' : 'center';
+      var x = o.align === 'left' ? pad * PX_M : c.width / 2, y0 = (c.height - lignes.length * interligne * PX_M) / 2 + interligne * PX_M / 2;
+      if (o.contour) { g.lineWidth = Math.max(3, taille * PX_M * 0.16); g.strokeStyle = o.contour; g.lineJoin = 'round'; lignes.forEach(function (l, i) { g.strokeText(l, x, y0 + i * interligne * PX_M); }); }
+      lignes.forEach(function (l, i) { g.fillText(l, x, y0 + i * interligne * PX_M); });
+    }
+    dessiner(o.fond);
+    var tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    function poser() {
+      var mesh = plan.getObject3D('mesh');
+      if (!mesh) { plan.addEventListener('object3dset', poser, { once: true }); return; }
+      mesh.material.map = tex; mesh.material.transparent = true; mesh.material.needsUpdate = true;
+    }
+    if (plan.hasLoaded) poser(); else plan.addEventListener('loaded', poser, { once: true });
+    plan.hauteur = hauteur;
+    plan.redessiner = function (fond) { dessiner(fond); tex.needsUpdate = true; };
+    return plan;
+  }
+
   function creerPoint(p, scene, horsTemps) {
     var jeu = etat.mode === 'play';
     var geo = { navigation: 'primitive: ring; radiusInner: 0.17; radiusOuter: 0.27', objet: 'primitive: octahedron; radius: 0.13', info: 'primitive: sphere; radius: 0.2', question: 'primitive: sphere; radius: 0.22', personnage: 'primitive: circle; radius: 0.22' }[p.type];
@@ -545,11 +597,11 @@
     e.setAttribute('geometry', geo);
     e.setAttribute('material', 'color: ' + couleur + '; shader: flat; side: double; opacity: ' + (horsTemps ? '0.25' : (p.type === 'objet' && jeu ? '0.8' : '0.95')));
     e.setAttribute('animation', 'property: scale; dir: alternate; dur: 900; loop: true; to: 1.18 1.18 1.18; easing: easeInOutSine');
-    if (p.type === 'question') e.appendChild(h('a-text', { value: '?', align: 'center', color: '#1a0f26', width: '1.2', position: '0 0 0.02' }));
-    if (p.type === 'info') e.appendChild(h('a-text', { value: 'i', align: 'center', color: '#2a1608', width: '1.2', position: '0 0 0.02' }));
-    if (p.type === 'personnage') { e.setAttribute('geometry', geo); e.appendChild(h('a-text', { value: '...', align: 'center', color: '#06261b', width: '1.6', position: '0 0.03 0.04' })); }
+    if (p.type === 'question') e.appendChild(texte3D('?', { largeur: 0.3, hauteur: 0.3, taille: 0.24, gras: true, couleur: '#1a0f26', position: '0 0 0.23' }));
+    if (p.type === 'info') e.appendChild(texte3D('i', { largeur: 0.3, hauteur: 0.3, taille: 0.24, gras: true, couleur: '#2a1608', position: '0 0 0.21' }));
+    if (p.type === 'personnage') e.appendChild(texte3D('…', { largeur: 0.36, hauteur: 0.3, taille: 0.22, gras: true, couleur: '#06261b', position: '0 0.02 0.02' }));
     var montrerLibelle = p.libelle && (p.type !== 'objet' || !jeu);
-    if (montrerLibelle) e.appendChild(h('a-text', { value: X(p, 'libelle'), align: 'center', color: '#ffffff', width: '2.2', position: '0 -0.42 0', 'wrap-count': '24' }));
+    if (montrerLibelle) { var lib = texte3D(X(p, 'libelle'), { largeur: 2.2, taille: 0.13, gras: true, couleur: '#ffffff', contour: 'rgba(0,0,0,.75)', ajuster: true, maxLignes: 3 }); lib.setAttribute('position', '0 ' + (-0.36 - lib.hauteur / 2) + ' 0'); e.appendChild(lib); }
     if (!jeu && p.id === etat.pointId) e.appendChild(h('a-ring', { 'radius-inner': '0.3', 'radius-outer': '0.34', color: '#ffffff', material: 'shader: flat', position: '0 0 -0.01' }));
     e.addEventListener('click', function () { clicPoint(p.id); });
     return e;
@@ -964,21 +1016,22 @@
     dir.y = 0;
     if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1);
     dir.normalize();
-    var lignes = Math.ceil((texte || '').length / 40) + ((texte || '').split('\n').length - 1);
-    var hauteur = 0.35 + (titre ? 0.2 : 0) + lignes * 0.085 + boutons.length * 0.32;
+    var titre3D = titre ? texte3D(titre, { largeur: 2.2, taille: 0.095, gras: true }) : null;
+    var corps3D = texte3D(texte || '', { largeur: 2.2, taille: 0.075, couleur: '#dfe7ee' });
+    var boutons3D = boutons.map(function (b) { return texte3D(b.texte, { largeur: 2.2, taille: 0.07, fond: '#2c3842', classe: 'clickable', maxLignes: 3 }); });
+    var hauteur = 0.24 + (titre3D ? titre3D.hauteur + 0.06 : 0) + (texte ? corps3D.hauteur + 0.08 : 0) + boutons3D.reduce(function (t, b) { return t + b.hauteur + 0.06; }, 0);
     var racine = h('a-entity', { position: (pos.x + dir.x * 2.2) + ' ' + pos.y + ' ' + (pos.z + dir.z * 2.2), 'face-camera': '' });
     racine.appendChild(h('a-plane', { width: '2.4', height: String(hauteur), color: '#1a2229', material: 'shader: flat; opacity: .96' }));
-    var y = hauteur / 2 - 0.15;
-    if (titre) { racine.appendChild(h('a-text', { value: titre, align: 'center', width: '2.2', color: '#ffffff', position: '0 ' + y + ' 0.01' })); y -= 0.22; }
-    if (texte) { racine.appendChild(h('a-text', { value: texte, align: 'center', anchor: 'center', baseline: 'top', width: '2.1', 'wrap-count': '40', color: '#dfe7ee', position: '0 ' + y + ' 0.01' })); y -= lignes * 0.085 + 0.12; }
-    boutons.forEach(function (b) {
-      var bt = h('a-plane', { 'class': 'clickable', width: '2.2', height: '0.26', color: '#2c3842', position: '0 ' + (y - 0.13) + ' 0.02', material: 'shader: flat' });
-      bt.appendChild(h('a-text', { value: b.texte, align: 'center', width: '2', color: '#ffffff', position: '0 0 0.01', 'wrap-count': '44' }));
-      bt.addEventListener('mouseenter', function () { bt.setAttribute('color', '#4aa3ff'); });
-      bt.addEventListener('mouseleave', function () { bt.setAttribute('color', '#2c3842'); });
+    var y = hauteur / 2 - 0.12;
+    function poser(el, z) { el.setAttribute('position', '0 ' + (y - el.hauteur / 2) + ' ' + z); racine.appendChild(el); y -= el.hauteur; }
+    if (titre3D) { poser(titre3D, 0.01); y -= 0.06; }
+    if (texte) { poser(corps3D, 0.01); y -= 0.08; }
+    boutons3D.forEach(function (bt, i) {
+      var b = boutons[i];
+      bt.addEventListener('mouseenter', function () { bt.redessiner('#4aa3ff'); });
+      bt.addEventListener('mouseleave', function () { bt.redessiner('#2c3842'); });
       bt.addEventListener('click', function () { vider(panneau3d); if (b.action) b.action(); });
-      racine.appendChild(bt);
-      y -= 0.32;
+      poser(bt, 0.02); y -= 0.06;
     });
     panneau3d.appendChild(racine);
   }
