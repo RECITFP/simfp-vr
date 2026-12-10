@@ -288,6 +288,20 @@
       if (traite && !dialogueOuvert()) { etat.attente = null; video.play().catch(function () {}); majHUD(); }
     }
   }
+  function ticChrono() {
+    var se = etat.session, lim = etat.sc && etat.sc.tempsLimite;
+    if (etat.mode !== 'play' || !se || se.termine || !lim || !se.debut) return;
+    var reste = lim * 60000 - (Date.now() - se.debut);
+    var z = document.querySelector('#hud .chrono-jeu');
+    if (z) { var sec = Math.max(0, Math.ceil(reste / 1000)); z.textContent = '⏱ ' + Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); z.classList.toggle('presque', sec <= 30); }
+    if (reste > 0) return;
+    se.tempsEcoule = true; se.termine = true;
+    etat.attente = null;
+    video.pause(); arreterSons();
+    fermerDialogue();
+    afficherScene(); majHUD();
+    montrerResultat();
+  }
   function finVideo() {
     var s = sceneActive();
     if (etat.mode !== 'play' || !etat.session || etat.session.termine || !s || !s.apresVideo || video.loop) return;
@@ -476,7 +490,13 @@
     var r = C.noteScorm(etat.sc, etat.session);
     if (!etat.session.rapporte) { etat.session.rapporte = true; scorm.rapporter(etat.sc, etat.session); }
     var lignes = [];
-    if (r.questionsTotal || r.objetsTotal) lignes.push('Résultat : ' + r.pourcent + ' %' + (scorm.actif() ? ' (envoyé à Moodle)' : ''));
+    if (r.tempsEcoule) lignes.push('⏱ Temps écoulé : le scénario s’est arrêté.');
+    if (r.questionsTotal || r.objetsTotal) {
+      lignes.push('Résultat : ' + r.pourcent + ' % (' + String(r.gagne).replace('.', ',') + ' / ' + String(r.maximum).replace('.', ',') + ' points)' + (scorm.actif() ? ' · envoyé à Moodle' : ''));
+      lignes.push(r.reussi ? '✔ Réussi (seuil : ' + r.seuil + ' %)' : '✘ Non réussi (seuil : ' + r.seuil + ' %)');
+    }
+    if (r.critiques.length) lignes.push('⚠ Erreur' + (r.critiques.length > 1 ? 's' : '') + ' critique' + (r.critiques.length > 1 ? 's' : '') + ' :\n' + r.critiques.map(function (c) { return '• ' + c.choix + (c.scene ? ' (' + c.scene + ')' : ''); }).join('\n'));
+    if (r.duree) lignes.push('Durée : ' + Math.floor(r.duree / 60000) + ' min ' + Math.round((r.duree % 60000) / 1000) + ' s');
     if (r.questionsTotal) lignes.push('Questions réussies : ' + r.questionsReussies + ' / ' + r.questionsTotal + ' (' + r.tentatives + ' réponse' + (r.tentatives > 1 ? 's' : '') + ' au total)');
     if (r.objetsTotal) lignes.push('Objets trouvés : ' + r.objetsTrouves + ' / ' + r.objetsTotal);
     lignes.push('Parcours : ' + r.parcours.join(' → '));
@@ -496,6 +516,7 @@
     if (s.audio && medias[s.audio.id]) {
       hud.appendChild(h('button', { type: 'button', text: sonScene.paused ? '🔊 Écouter' : '🔊 Réécouter', title: s.audioBoucle ? 'Son d’ambiance' : 'Narration de la scène', onclick: function () { jouerSon(sonScene, s.audio, s.audioBoucle).then(function () { majHUD(); }); } }));
     }
+    if (etat.sc.tempsLimite && !etat.session.termine) { hud.appendChild(h('span', { 'class': 'chrono-jeu', title: 'Temps restant' })); setTimeout(ticChrono, 0); }
     if (etat.attente) hud.appendChild(h('span', { 'class': 'attente', text: '⏸ Cliquez sur le point pour continuer' }));
     if (C.TYPES_MEDIA[s.mediaType].video) {
       hud.appendChild(h('button', { type: 'button', text: '⏯ Vidéo', onclick: function () {
@@ -689,6 +710,13 @@
     o.appendChild(selectProgrammes(programmeDe(sc), function (v) { sc.programme = v === 'Autre programme' ? '' : v; choisirFiltre(programmeDe(sc)); sauver(); rafraichir(); }));
     o.appendChild(h('label', { text: 'Description (pour les collègues et la bibliothèque)' }));
     o.appendChild(h('textarea', { value: sc.description || '', placeholder: 'Ex. : L’élève entre dans la chambre, repère le matériel et choisit la bonne première action.', onchange: function (ev) { sc.description = ev.target.value; sauver(); } }));
+    o.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:12px; align-items:flex-end' }, [
+      h('div', {}, [h('label', { text: 'Seuil de réussite (%)', style: 'margin-top:0' }),
+        h('input', { type: 'number', min: '0', max: '100', step: '5', value: sc.seuil != null ? String(sc.seuil) : '', placeholder: String(C.SEUIL_REUSSITE), style: 'width:8em', onchange: function (ev) { var v = ev.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete sc.seuil; else sc.seuil = Math.max(0, Math.min(100, Math.round(Number(v)))); sauver(); } })]),
+      h('div', {}, [h('label', { text: 'Temps limite (minutes)', style: 'margin-top:0' }),
+        h('input', { type: 'number', min: '0', step: '0.5', value: sc.tempsLimite != null ? String(sc.tempsLimite) : '', placeholder: 'aucun', style: 'width:8em', onchange: function (ev) { var v = Number(ev.target.value); if (!ev.target.value.trim() || !isFinite(v) || v <= 0) delete sc.tempsLimite; else sc.tempsLimite = Math.round(v * 10) / 10; sauver(); } })])
+    ]));
+    o.appendChild(h('p', { 'class': 'muted small', text: 'Les points se règlent sur chaque choix de réponse et chaque objet à trouver (onglet « Scènes et points »). Par défaut : 1 point par bonne réponse du premier coup et 1 point par objet. Une erreur critique fait échouer, peu importe la note.' }));
     var nb = { navigation: 0, objet: 0, info: 0, question: 0 };
     sc.scenes.forEach(function (s) { s.points.forEach(function (p) { nb[p.type]++; }); });
     o.appendChild(h('div', { 'class': 'card' }, [
@@ -900,6 +928,10 @@
       carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.verrou, onchange: function (e) { p.verrou = e.target.checked; sauver(); } }), 'Verrouillé tant que les objets requis ne sont pas trouvés']));
     } else if (p.type === 'objet') {
       carte.appendChild(h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: p.requis, onchange: function (e) { p.requis = e.target.checked; sauver(); rafraichir(); } }), 'Objet requis (compté dans la scène)']));
+      carte.appendChild(h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap; margin-top:8px' }, [
+        h('span', { 'class': 'small', text: 'Points s’il est trouvé' }),
+        h('input', { type: 'number', step: '0.5', value: p.points != null ? String(p.points) : '', placeholder: '1', style: 'width:5.5em', onchange: function (e) { var v = e.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete p.points; else p.points = Number(v); sauver(); } })
+      ]));
       carte.appendChild(h('label', { text: 'Message quand l’élève le trouve' }));
       carte.appendChild(h('input', { type: 'text', value: p.texte, onchange: function (e) { p.texte = e.target.value; sauver(); } }));
     } else if (p.type === 'info') {
@@ -917,6 +949,11 @@
             h('button', { type: 'button', 'class': 'danger', text: '✕', title: 'Supprimer ce choix', onclick: function () { p.choix.splice(i, 1); sauver(); rafraichir(); } })
           ]),
           h('label', { 'class': 'case' }, [h('input', { type: 'checkbox', checked: c.correct, onchange: function (e) { c.correct = e.target.checked; sauver(); rafraichir(); } }), 'Bonne réponse']),
+          h('div', { 'class': 'ligne', style: 'flex-wrap:nowrap' }, [
+            h('span', { 'class': 'small', text: 'Points' }),
+            h('input', { type: 'number', step: '0.5', value: c.points != null ? String(c.points) : '', placeholder: String(C.pointsChoix(c)), style: 'width:5.5em', title: 'Vide : 1 point pour une bonne réponse, 0 sinon. Mettez un nombre négatif pour un choix dangereux.', onchange: function (e) { var v = e.target.value.trim(); if (v === '' || !isFinite(Number(v))) delete c.points; else c.points = Number(v); sauver(); } }),
+            h('label', { 'class': 'case', style: 'margin:0 0 0 6px; white-space:nowrap', title: 'Choisir ceci fait échouer le scénario, peu importe la note' }, [h('input', { type: 'checkbox', checked: !!c.critique, onchange: function (e) { if (e.target.checked) c.critique = true; else delete c.critique; sauver(); rafraichir(); } }), 'Erreur critique'])
+          ]),
           h('label', { text: 'Si l’élève choisit ceci, aller à…' }),
           sc,
           h('label', { text: 'Rétroaction' }),
@@ -1143,7 +1180,7 @@
       var paquet = new Blob([C.paquetScorm(sc, new Uint8Array(buf), siteScorm())], { type: 'application/zip' });
       var nom = C.nomPaquetScorm(sc);
       telecharger(nom, paquet);
-      dialogue('Paquet SCORM téléchargé', '« ' + nom + ' » (' + taille(paquet.size) + ')\n\nDans Moodle :\n1. Ajouter une activité ou une ressource › Paquetage SCORM.\n2. Déposez le fichier .zip.\n3. Section « Apparence » › Afficher le paquetage : « Nouvelle fenêtre » (nécessaire pour le casque de réalité virtuelle).\n4. Section « Note » : méthode d’évaluation « Note la plus haute », note maximale 100.\n\nLe nom de l’élève vient de Moodle. La note (questions réussies du premier coup et objets trouvés, réussite à ' + C.SEUIL_REUSSITE + ' %) et chaque réponse vont dans le carnet de notes. Une connexion Internet est nécessaire.' + (paquet.size > 50 * 1048576 ? '\n\nAttention : le paquet est lourd. Si Moodle le refuse, demandez à augmenter la taille maximale des fichiers déposés.' : ''), [{ texte: 'Compris' }]);
+      dialogue('Paquet SCORM téléchargé', '« ' + nom + ' » (' + taille(paquet.size) + ')\n\nDans Moodle :\n1. Ajouter une activité ou une ressource › Paquetage SCORM.\n2. Déposez le fichier .zip.\n3. Section « Apparence » › Afficher le paquetage : « Nouvelle fenêtre » (nécessaire pour le casque de réalité virtuelle).\n4. Section « Note » : méthode d’évaluation « Note la plus haute », note maximale 100.\n\nLe nom de l’élève vient de Moodle. La note (points de la première réponse à chaque question et des objets trouvés, réussite à ' + C.seuilDe(sc) + ' %, échec en cas d’erreur critique) et chaque réponse vont dans le carnet de notes. Une connexion Internet est nécessaire.' + (paquet.size > 50 * 1048576 ? '\n\nAttention : le paquet est lourd. Si Moodle le refuse, demandez à augmenter la taille maximale des fichiers déposés.' : ''), [{ texte: 'Compris' }]);
     });
   }
   function toutExporter() {
@@ -1329,6 +1366,7 @@
   function demarrer() {
     monde = $('#monde'); panneau3d = $('#panneau3d'); video = $('#video-cache');
     setInterval(ticVideo, 200);
+    setInterval(ticChrono, 500);
     video.addEventListener('ended', finVideo);
     if (LECTURE) document.body.dataset.lecture = '1';
     var scene = $('a-scene');

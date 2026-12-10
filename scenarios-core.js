@@ -101,6 +101,8 @@
   function normaliser(brut) {
     if (!brut || typeof brut !== 'object' || !Array.isArray(brut.scenes)) throw new Error('Fichier de scénario invalide.');
     var sc = { version: 1, titre: String(brut.titre || 'Mon scénario'), programme: String(brut.programme || ''), description: String(brut.description || ''), depart: brut.depart || null, scenes: [] };
+    var seuil = Number(brut.seuil); if (brut.seuil != null && brut.seuil !== '' && isFinite(seuil)) sc.seuil = Math.max(0, Math.min(100, Math.round(seuil)));
+    var limite = Number(brut.tempsLimite); if (brut.tempsLimite && isFinite(limite) && limite > 0) sc.tempsLimite = Math.round(limite * 10) / 10;
     brut.scenes.forEach(function (s) {
       var n = nouvelleScene(String(s.nom || 'Scène'));
       n.id = String(s.id || n.id);
@@ -122,12 +124,15 @@
         if (f != null) q.fin = f;
         if (p.pause && d != null) q.pause = true;
         if (p.type === 'navigation') { q.cible = p.cible || null; q.verrou = !!p.verrou; }
-        if (p.type === 'objet') { q.requis = p.requis !== false; q.texte = String(p.texte || ''); }
+        if (p.type === 'objet') { q.requis = p.requis !== false; q.texte = String(p.texte || ''); if (p.points != null && p.points !== '' && isFinite(Number(p.points))) q.points = Number(p.points); }
         if (p.type === 'info') q.texte = String(p.texte || '');
         if (p.type === 'question') {
           q.texte = String(p.texte || '');
           q.choix = (Array.isArray(p.choix) ? p.choix : []).map(function (c) {
-            return { texte: String(c.texte || ''), correct: !!c.correct, cible: c.cible || null, retro: String(c.retro || '') };
+            var ch = { texte: String(c.texte || ''), correct: !!c.correct, cible: c.cible || null, retro: String(c.retro || '') };
+            if (c.points != null && c.points !== '' && isFinite(Number(c.points))) ch.points = Number(c.points);
+            if (c.critique) ch.critique = true;
+            return ch;
           });
         }
         n.points.push(q);
@@ -179,6 +184,7 @@
           if (p.choix.length < 2) add('erreur', 'La question ' + nomP + ' doit avoir au moins deux choix.', s.id);
           if (p.choix.some(function (c) { return !c.texte.trim(); })) add('erreur', 'Un choix de la question ' + nomP + ' est vide.', s.id);
           if (!p.choix.some(function (c) { return c.correct; })) add('avert', 'La question ' + nomP + ' n’a pas de bonne réponse.', s.id);
+          if (p.choix.some(function (c) { return c.correct && c.critique; })) add('avert', 'La question ' + nomP + ' a un choix marqué à la fois « bonne réponse » et « erreur critique ».', s.id);
         }
       });
     });
@@ -190,7 +196,7 @@
   function creerSession(sc) {
     var dep = trouverScene(sc, sc.depart) || sc.scenes[0];
     if (!dep) return null;
-    return { sceneId: dep.id, objets: [], reponses: [], visitees: [dep.id], termine: !!dep.fin };
+    return { sceneId: dep.id, objets: [], reponses: [], visitees: [dep.id], termine: !!dep.fin, debut: Date.now() };
   }
   function sceneCourante(sc, session) { return trouverScene(sc, session.sceneId); }
   function objetsRequis(scene) {
@@ -340,13 +346,33 @@
   var SITE_PUBLIC = 'https://simfp.recitfp.qc.ca/';
   var SEUIL_REUSSITE = 60;
   /* Note : questions réussies du premier coup + objets trouvés, sur ce que l’élève a rencontré. */
+  /* Pointage fin : points par choix (défaut : 1 si bonne réponse, sinon 0), par objet (défaut 1). */
+  function pointsChoix(c) { return c && c.points != null ? c.points : (c && c.correct ? 1 : 0); }
+  function pointsObjet(p) { return p.points != null ? p.points : 1; }
+  function seuilDe(sc) { return sc.seuil != null ? sc.seuil : SEUIL_REUSSITE; }
+  /* Note : la première réponse à chaque question compte ; une erreur critique (même corrigée) fait échouer. */
   function noteScorm(sc, session) {
-    var r = resultat(sc, session), premiers = {};
-    session.reponses.forEach(function (x) { if (!(x.pointId in premiers)) premiers[x.pointId] = x.correct; });
-    var q1 = Object.keys(premiers).filter(function (k) { return premiers[k]; }).length;
-    var total = r.questionsTotal + r.objetsTotal;
-    var pourcent = total ? Math.round(100 * Math.min(1, (q1 + r.objetsTrouves) / total)) : 100;
-    r.questionsPremierEssai = q1; r.pourcent = pourcent; r.reussi = pourcent >= SEUIL_REUSSITE;
+    var r = resultat(sc, session), premiers = {}, gagne = 0, maximum = 0, critiques = [], q1 = 0;
+    session.reponses.forEach(function (x) {
+      var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
+      if (!(x.pointId in premiers)) { premiers[x.pointId] = true; gagne += pointsChoix(c); if (x.correct) q1++; }
+      if (c && c.critique) critiques.push({ scene: scene ? scene.nom : '', question: p ? (p.texte || p.libelle) : '', choix: c.texte });
+    });
+    var vus = {};
+    session.visitees.forEach(function (id) {
+      var s = trouverScene(sc, id);
+      if (!s || vus[id]) return;
+      vus[id] = true;
+      s.points.forEach(function (p) {
+        if (p.type === 'question') maximum += Math.max(0, Math.max.apply(null, p.choix.map(pointsChoix).concat([0])));
+        if (p.type === 'objet') { maximum += Math.max(0, pointsObjet(p)); if (session.objets.indexOf(p.id) >= 0) gagne += pointsObjet(p); }
+      });
+    });
+    r.gagne = Math.max(0, Math.round(gagne * 10) / 10); r.maximum = Math.round(maximum * 10) / 10;
+    r.pourcent = maximum > 0 ? Math.round(100 * Math.max(0, Math.min(1, gagne / maximum))) : 100;
+    r.questionsPremierEssai = q1; r.critiques = critiques; r.tempsEcoule = !!session.tempsEcoule; r.seuil = seuilDe(sc);
+    r.duree = session.debut ? Date.now() - session.debut : 0;
+    r.reussi = r.pourcent >= r.seuil && !critiques.length && !r.tempsEcoule;
     return r;
   }
   function dureeScorm(ms) {
@@ -363,14 +389,14 @@
     session.reponses.forEach(function (x) {
       var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
       var k = 'cmi.interactions.' + (n++);
-      var texte = (scene ? scene.nom + ' · ' : '') + (p ? (p.texte || p.nom || 'Question') : 'Question') + ' → ' + (c ? c.texte : '?');
+      var texte = (c && c.critique ? 'ERREUR CRITIQUE · ' : '') + (scene ? scene.nom + ' · ' : '') + (p ? (p.texte || p.nom || 'Question') : 'Question') + ' → ' + (c ? c.texte : '?');
       v.push([k + '.id', 'question_' + (n - premiere)], [k + '.type', 'performance'], [k + '.student_response', texte.replace(/\s+/g, ' ').slice(0, 255)],
-        [k + '.result', x.correct ? 'correct' : 'wrong'], [k + '.weighting', '1']);
+        [k + '.result', x.correct ? 'correct' : 'wrong'], [k + '.weighting', String(pointsChoix(c))]);
     });
     var k2 = 'cmi.interactions.' + n;
     v.push([k2 + '.id', 'parcours'], [k2 + '.type', 'performance'],
-      [k2 + '.student_response', ('Objets trouvés ' + r.objetsTrouves + '/' + r.objetsTotal + ' · Parcours : ' + r.parcours.join(' → ')).slice(0, 255)], [k2 + '.result', 'neutral']);
-    v.push(['cmi.suspend_data', JSON.stringify({ pourcent: r.pourcent, questions: r.questionsPremierEssai + '/' + r.questionsTotal, objets: r.objetsTrouves + '/' + r.objetsTotal }).slice(0, 4096)]);
+      [k2 + '.student_response', ((r.tempsEcoule ? 'TEMPS ÉCOULÉ · ' : '') + 'Objets trouvés ' + r.objetsTrouves + '/' + r.objetsTotal + ' · Parcours : ' + r.parcours.join(' → ')).slice(0, 255)], [k2 + '.result', 'neutral']);
+    v.push(['cmi.suspend_data', JSON.stringify({ pourcent: r.pourcent, points: r.gagne + '/' + r.maximum, critiques: r.critiques.length, tempsEcoule: r.tempsEcoule, questions: r.questionsPremierEssai + '/' + r.questionsTotal, objets: r.objetsTrouves + '/' + r.objetsTotal }).slice(0, 4096)]);
     return v;
   }
   function echXml(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]; }); }
@@ -421,6 +447,7 @@
     creerSession: creerSession, sceneCourante: sceneCourante, objetsManquants: objetsManquants, estVerrouille: estVerrouille,
     pointsAffiches: pointsAffiches, aller: aller, ramasser: ramasser, naviguer: naviguer, repondre: repondre, resultat: resultat,
     angleVersPosition: angleVersPosition, positionVersAngle: positionVersAngle,
+    pointsChoix: pointsChoix, pointsObjet: pointsObjet, seuilDe: seuilDe,
     SITE_PUBLIC: SITE_PUBLIC, SEUIL_REUSSITE: SEUIL_REUSSITE, noteScorm: noteScorm, dureeScorm: dureeScorm, valeursScorm: valeursScorm,
     manifesteScorm: manifesteScorm, pageScorm: pageScorm, paquetScorm: paquetScorm, nomPaquetScorm: nomPaquetScorm,
     crc32: crc32, zipCreer: zipCreer, zipLire: zipLire, versOctets: versOctets, versTexte: versTexte
