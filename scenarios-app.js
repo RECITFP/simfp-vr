@@ -468,9 +468,13 @@
       t.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(etat.onglet === x[0]), 'class': etat.onglet === x[0] ? 'active' : '', text: x[1], onclick: function () { changerOnglet(x[0]); } }));
     });
   }
-  function selectProgrammes(valeur, surChange) {
+  function programmesOfferts() {
     var programmes = PROGRAMMES.slice();
     mes.liste.forEach(function (e) { var p = programmeDe(e.sc); if (programmes.indexOf(p) < 0) programmes.splice(programmes.length - 1, 0, p); });
+    return programmes;
+  }
+  function selectProgrammes(valeur, surChange) {
+    var programmes = programmesOfferts();
     var sel = h('select', { onchange: function (ev) { surChange(ev.target.value); } }, programmes.map(function (p) { return h('option', { value: p, text: p }); }));
     sel.value = valeur;
     return sel;
@@ -480,6 +484,7 @@
     var c = $('#scenarios');
     vider(c);
     c.appendChild(h('h2', { text: 'Scénarios 360°' }));
+    if (programmesOfferts().indexOf(filtre) < 0) filtre = PROGRAMMES[0]; // valeur inconnue (venue de l'autre page) : premier programme
     c.appendChild(h('label', { 'class': 'filter' }, ['Programme (DEP)', selectProgrammes(filtre, function (p) {
       choisirFiltre(p);
       var premier = mes.liste.filter(function (e) { return programmeDe(e.sc) === filtre; }).sort(function (a, b) { return b.modifie - a.modifie; })[0];
@@ -915,7 +920,6 @@
     etat.sceneId = C.trouverScene(e.sc, e.sc.depart) ? e.sc.depart : (e.sc.scenes[0] ? e.sc.scenes[0].id : null);
     etat.pointId = null; etat.outil = null; etat.cleSupport = null;
     if (etat.onglet === 'apercu') etat.onglet = 'scenes';
-    if (!e.sc.scenes.some(function (x) { return x.media; }) && etat.onglet !== 'scenario') etat.onglet = 'scenes';
     if (!e.sc.scenes.length) ajouterScene(); else { ecrireListe(); rafraichir(); }
     majBoutonMes();
   }
