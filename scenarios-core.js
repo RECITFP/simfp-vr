@@ -290,6 +290,81 @@
     return sortie;
   }
 
+  /* ---------- SCORM 1.2 (Moodle) ---------- */
+  var SITE_PUBLIC = 'https://simfp.recitfp.qc.ca/';
+  var SEUIL_REUSSITE = 60;
+  /* Note : questions réussies du premier coup + objets trouvés, sur ce que l’élève a rencontré. */
+  function noteScorm(sc, session) {
+    var r = resultat(sc, session), premiers = {};
+    session.reponses.forEach(function (x) { if (!(x.pointId in premiers)) premiers[x.pointId] = x.correct; });
+    var q1 = Object.keys(premiers).filter(function (k) { return premiers[k]; }).length;
+    var total = r.questionsTotal + r.objetsTotal;
+    var pourcent = total ? Math.round(100 * Math.min(1, (q1 + r.objetsTrouves) / total)) : 100;
+    r.questionsPremierEssai = q1; r.pourcent = pourcent; r.reussi = pourcent >= SEUIL_REUSSITE;
+    return r;
+  }
+  function dureeScorm(ms) {
+    var t = Math.max(0, Math.round(ms / 1000));
+    function p(n, l) { n = String(n); while (n.length < (l || 2)) n = '0' + n; return n; }
+    return p(Math.floor(t / 3600), 4) + ':' + p(Math.floor(t / 60) % 60) + ':' + p(t % 60);
+  }
+  /* Valeurs envoyées au carnet de notes pour une tentative terminée. */
+  function valeursScorm(sc, session, premiere, dureeMs) {
+    var r = noteScorm(sc, session);
+    var v = [['cmi.core.score.min', '0'], ['cmi.core.score.max', '100'], ['cmi.core.score.raw', String(r.pourcent)],
+      ['cmi.core.lesson_status', r.reussi ? 'passed' : 'failed'], ['cmi.core.session_time', dureeScorm(dureeMs)]];
+    var n = premiere;
+    session.reponses.forEach(function (x) {
+      var scene = trouverScene(sc, x.sceneId), p = scene && trouverPoint(scene, x.pointId), c = p && p.choix ? p.choix[x.choix] : null;
+      var k = 'cmi.interactions.' + (n++);
+      var texte = (scene ? scene.nom + ' · ' : '') + (p ? (p.texte || p.nom || 'Question') : 'Question') + ' → ' + (c ? c.texte : '?');
+      v.push([k + '.id', 'question_' + (n - premiere)], [k + '.type', 'performance'], [k + '.student_response', texte.replace(/\s+/g, ' ').slice(0, 255)],
+        [k + '.result', x.correct ? 'correct' : 'wrong'], [k + '.weighting', '1']);
+    });
+    var k2 = 'cmi.interactions.' + n;
+    v.push([k2 + '.id', 'parcours'], [k2 + '.type', 'performance'],
+      [k2 + '.student_response', ('Objets trouvés ' + r.objetsTrouves + '/' + r.objetsTotal + ' · Parcours : ' + r.parcours.join(' → ')).slice(0, 255)], [k2 + '.result', 'neutral']);
+    v.push(['cmi.suspend_data', JSON.stringify({ pourcent: r.pourcent, questions: r.questionsPremierEssai + '/' + r.questionsTotal, objets: r.objetsTrouves + '/' + r.objetsTotal }).slice(0, 4096)]);
+    return v;
+  }
+  function echXml(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]; }); }
+  function manifesteScorm(sc) {
+    var titre = echXml(sc.titre || 'Scénario 360° SimFP VR');
+    var id = (String(sc.titre || 'scenario').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 60)) || 'scenario';
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<manifest identifier="SIMFP360_' + id + '" version="1.0" xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">\n' +
+      '  <metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>\n' +
+      '  <organizations default="SIMFP_ORG"><organization identifier="SIMFP_ORG"><title>' + titre + '</title>\n' +
+      '    <item identifier="SIMFP_ITEM" identifierref="SIMFP_RES" isvisible="true"><title>' + titre + '</title></item>\n' +
+      '  </organization></organizations>\n' +
+      '  <resources><resource identifier="SIMFP_RES" type="webcontent" adlcp:scormtype="sco" href="index.html"><file href="index.html"/><file href="scenario.zip"/></resource></resources>\n' +
+      '</manifest>\n';
+  }
+  /* Page du paquet : elle charge le lecteur 360° du site public, qui lit scenario.zip à côté d’elle. */
+  function pageScorm(sc, site) {
+    site = site || SITE_PUBLIC;
+    return '<!doctype html>\n<html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + echXml(sc.titre) + ' · SimFP VR</title></head>\n' +
+      '<body style="margin:0;background:#0e1418;color:#e6edf3;font-family:-apple-system,\'Segoe UI\',system-ui,sans-serif">\n' +
+      '<p id="simfp-message" style="padding:24px;font-size:18px">Chargement de SimFP VR…</p>\n<script>\n' +
+      'window.SIMFP_PAQUET360 = { zip: new URL("scenario.zip", location.href).href };\n' +
+      '(async function () {\n  var site = ' + JSON.stringify(site) + ';\n  try {\n' +
+      '    var reponse = await fetch(site + "scenarios.html", { cache: "no-store" });\n    if (!reponse.ok) throw new Error(String(reponse.status));\n' +
+      '    var html = (await reponse.text()).replace(/<head>/i, \'<head><base href="\' + site + \'">\');\n    document.open(); document.write(html); document.close();\n' +
+      '  } catch (e) {\n    document.getElementById("simfp-message").textContent = "Impossible de charger le lecteur SimFP VR. Vérifiez la connexion Internet, puis rouvrez l’activité.";\n  }\n})();\n' +
+      '</script>\n</body></html>\n';
+  }
+  function paquetScorm(sc, zipScenario, site) {
+    return zipCreer([
+      { nom: 'imsmanifest.xml', donnees: versOctets(manifesteScorm(sc)) },
+      { nom: 'index.html', donnees: versOctets(pageScorm(sc, site)) },
+      { nom: 'scenario.zip', donnees: zipScenario }
+    ]);
+  }
+  function nomPaquetScorm(sc) {
+    var b = String(sc.titre || 'scenario').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'scenario';
+    return b + '-360-scorm.zip';
+  }
+
   return {
     TYPES_MEDIA: TYPES_MEDIA, TYPES_POINT: TYPES_POINT,
     nouveauScenario: nouveauScenario, nouvelleScene: nouvelleScene, nouveauPoint: nouveauPoint, nouveauChoix: nouveauChoix,
@@ -298,6 +373,8 @@
     creerSession: creerSession, sceneCourante: sceneCourante, objetsManquants: objetsManquants, estVerrouille: estVerrouille,
     pointsAffiches: pointsAffiches, aller: aller, ramasser: ramasser, naviguer: naviguer, repondre: repondre, resultat: resultat,
     angleVersPosition: angleVersPosition, positionVersAngle: positionVersAngle,
+    SITE_PUBLIC: SITE_PUBLIC, SEUIL_REUSSITE: SEUIL_REUSSITE, noteScorm: noteScorm, dureeScorm: dureeScorm, valeursScorm: valeursScorm,
+    manifesteScorm: manifesteScorm, pageScorm: pageScorm, paquetScorm: paquetScorm, nomPaquetScorm: nomPaquetScorm,
     crc32: crc32, zipCreer: zipCreer, zipLire: zipLire, versOctets: versOctets, versTexte: versTexte
   };
 });

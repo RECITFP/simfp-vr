@@ -8,7 +8,54 @@
 
   var PROGRAMMES = ['Santé, assistance et soins infirmiers (DEP 5325)', 'Assistance à la personne en établissement et à domicile (DEP 5358)', 'Vente-conseil (DEP 5321)', 'Assistance dentaire (DEP 5144)', 'Mécanique automobile (DEP 5298)', 'Autre programme'];
   var PARAMS = new URLSearchParams(location.search);
-  var LECTURE = PARAMS.has('jouer'); // page élève : aucun outil d'édition, rien n'est modifié
+  var PAQUET = window.SIMFP_PAQUET360 || null; // ouvert depuis un paquet SCORM (Moodle)
+  var LECTURE = PARAMS.has('jouer') || !!PAQUET; // page élève : aucun outil d'édition, rien n'est modifié
+  /* SCORM 1.2 : dans Moodle, nom de l'élève et note envoyée au carnet. Hors Moodle, rien ne se passe. */
+  var scorm = (function () {
+    var api = null, ouvert = false, fini = false, debut = Date.now();
+    function chercher(w) {
+      for (var i = 0; w && i < 12; i++) {
+        try { if (w.API && typeof w.API.LMSInitialize === 'function') return w.API; } catch (e) { /* autre origine */ }
+        if (w.parent === w) break;
+        w = w.parent;
+      }
+      return null;
+    }
+    function actif() { return ouvert && !fini; }
+    function terminer() {
+      if (!actif()) return;
+      fini = true;
+      try { api.LMSSetValue('cmi.core.session_time', C.dureeScorm(Date.now() - debut)); api.LMSSetValue('cmi.core.exit', ''); api.LMSFinish(''); } catch (e) { /* déjà fermé */ }
+    }
+    return {
+      demarrer: function () {
+        if (ouvert) return true;
+        api = chercher(window) || (function () { try { return chercher(window.opener); } catch (e) { return null; } })();
+        if (!api) return false;
+        ouvert = api.LMSInitialize('') === 'true';
+        if (!ouvert) { api = null; return false; }
+        var st = api.LMSGetValue('cmi.core.lesson_status');
+        if (st === '' || st === 'not attempted') api.LMSSetValue('cmi.core.lesson_status', 'incomplete');
+        api.LMSCommit('');
+        window.addEventListener('pagehide', terminer);
+        window.addEventListener('beforeunload', terminer);
+        return true;
+      },
+      actif: actif,
+      nom: function () {
+        if (!actif()) return '';
+        var t = String(api.LMSGetValue('cmi.core.student_name') || '').trim(), m = /^([^,]+),\s*(.+)$/.exec(t);
+        return (m ? m[2] + ' ' + m[1] : t).replace(/\s+/g, ' ').slice(0, 40);
+      },
+      rapporter: function (sc, session) {
+        if (!actif()) return;
+        var deja = Number(api.LMSGetValue('cmi.interactions._count')) || 0;
+        C.valeursScorm(sc, session, deja, Date.now() - debut).forEach(function (v) { api.LMSSetValue(v[0], v[1]); });
+        api.LMSCommit('');
+      },
+      terminer: terminer
+    };
+  })();
   function programmeDe(sc) { return sc.programme || 'Autre programme'; }
   var filtre = (function () { try { return localStorage.getItem('simfp.programme') || PROGRAMMES[0]; } catch (e) { return PROGRAMMES[0]; } })();
   function choisirFiltre(p) { filtre = p; try { localStorage.setItem('simfp.programme', p); } catch (e) { /* stockage indisponible */ } }
@@ -328,8 +375,10 @@
     } }]);
   }
   function montrerResultat() {
-    var r = C.resultat(etat.sc, etat.session);
+    var r = C.noteScorm(etat.sc, etat.session);
+    if (!etat.session.rapporte) { etat.session.rapporte = true; scorm.rapporter(etat.sc, etat.session); }
     var lignes = [];
+    if (r.questionsTotal || r.objetsTotal) lignes.push('Résultat : ' + r.pourcent + ' %' + (scorm.actif() ? ' (envoyé à Moodle)' : ''));
     if (r.questionsTotal) lignes.push('Questions réussies : ' + r.questionsReussies + ' / ' + r.questionsTotal + ' (' + r.tentatives + ' réponse' + (r.tentatives > 1 ? 's' : '') + ' au total)');
     if (r.objetsTotal) lignes.push('Objets trouvés : ' + r.objetsTrouves + ' / ' + r.objetsTotal);
     lignes.push('Parcours : ' + r.parcours.join(' → '));
@@ -737,15 +786,20 @@
   function lancerLecture(sc) {
     etat.sc = sc;
     document.title = sc.titre + ' · SimFP VR';
-    $('#titre-lecture').textContent = sc.titre;
+    var eleve = $('#titre-lecture').dataset.eleve;
+    $('#titre-lecture').textContent = sc.titre + (eleve ? ' · ' + eleve : '');
     var pbs = C.valider(sc).filter(function (x) { return x.niveau === 'erreur'; });
     if (pbs.length) { dialogue('Scénario incomplet', 'Ce scénario ne peut pas être joué :\n' + pbs.map(function (x) { return '• ' + x.message; }).join('\n'), [{ texte: 'Fermer' }]); return; }
     jouer();
   }
   function demarrerLecture() {
+    if (scorm.demarrer()) { var n = scorm.nom(); if (n) $('#titre-lecture').dataset.eleve = n; }
     var v = PARAMS.get('jouer') || '';
     var echec = function (msg) { dialogue('Impossible d’ouvrir le scénario', msg + '\n\nVous pouvez ouvrir un fichier de scénario (.zip) reçu de votre enseignant.', [{ texte: 'Ouvrir un fichier', action: function () { $('#f-ouvrir').click(); } }]); };
-    if (v.indexOf('biblio:') === 0) {
+    if (PAQUET) {
+      fetch(PAQUET.zip).then(function (r) { if (!r.ok) throw new Error('Le fichier du scénario est introuvable dans le paquet.'); return r.arrayBuffer(); })
+        .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });
+    } else if (v.indexOf('biblio:') === 0) {
       fetch('./bibliotheque-360/' + encodeURIComponent(v.slice(7))).then(function (r) { if (!r.ok) throw new Error('Ce scénario n’est plus dans la bibliothèque.'); return r.arrayBuffer(); })
         .then(function (buf) { lancerLecture(chargerEnMemoire(new Uint8Array(buf))); }).catch(function (err) { echec(err.message); });
     } else if (v) {
@@ -891,6 +945,21 @@
     return zipDe([sc], false).then(function (blob) { telecharger(nomFichier(sc.titre) + '.zip', blob); return blob; });
   }
   function exporter() { exporterScenario(etat.sc); }
+  /* Paquet SCORM 1.2 pour Moodle : le scénario (photos et vidéos comprises) + une page qui charge le lecteur du site. */
+  function siteScorm() {
+    var ici = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
+    return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? ici : C.SITE_PUBLIC;
+  }
+  function exporterScorm() {
+    var sc = etat.sc, pbs = C.valider(sc);
+    if (pbs.some(function (x) { return x.niveau === 'erreur'; })) { afficherProblemes(pbs, false); return; }
+    zipDe([sc], false).then(function (blob) { return blob.arrayBuffer(); }).then(function (buf) {
+      var paquet = new Blob([C.paquetScorm(sc, new Uint8Array(buf), siteScorm())], { type: 'application/zip' });
+      var nom = C.nomPaquetScorm(sc);
+      telecharger(nom, paquet);
+      dialogue('Paquet SCORM téléchargé', '« ' + nom + ' » (' + taille(paquet.size) + ')\n\nDans Moodle :\n1. Ajouter une activité ou une ressource › Paquetage SCORM.\n2. Déposez le fichier .zip.\n3. Section « Apparence » › Afficher le paquetage : « Nouvelle fenêtre » (nécessaire pour le casque de réalité virtuelle).\n4. Section « Note » : méthode d’évaluation « Note la plus haute », note maximale 100.\n\nLe nom de l’élève vient de Moodle. La note (questions réussies du premier coup et objets trouvés, réussite à ' + C.SEUIL_REUSSITE + ' %) et chaque réponse vont dans le carnet de notes. Une connexion Internet est nécessaire.' + (paquet.size > 50 * 1048576 ? '\n\nAttention : le paquet est lourd. Si Moodle le refuse, demandez à augmenter la taille maximale des fichiers déposés.' : ''), [{ texte: 'Compris' }]);
+    });
+  }
   function toutExporter() {
     if (!mes.liste.length) return;
     var jour = new Date().toISOString().slice(0, 10);
@@ -1086,6 +1155,7 @@
     $('#b-export').addEventListener('click', exporter);
     $('#b-proposer').addEventListener('click', proposer);
     $('#b-tout').addEventListener('click', toutExporter);
+    $('#b-scorm').addEventListener('click', exporterScorm);
     $('#b-web').addEventListener('click', ouvrirPageWeb);
     $('#b-ouvrir-eleve').addEventListener('click', function () { $('#f-ouvrir').click(); });
     var recommencer = function () { if (etat.session) { fermerDialogue(); etat.session = C.creerSession(etat.sc); apresDeplacement(); } };
@@ -1136,7 +1206,7 @@
     });
   }
   // API minimale pour les tests automatisés
-  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion };
+  window.SimFPScenarios = { etat: etat, mes: mes, ouvrirScenario: ouvrirScenario, importerOctets: importerOctets, zipDe: zipDe, afficherBibliotheque: afficherBibliotheque, jouer: jouer, editer: editer, rafraichir: rafraichir, chargerExemple: chargerExemple, clicPointJeu: clicPointJeu, poserQuestion: poserQuestion, apresDeplacement: apresDeplacement, exporterScorm: exporterScorm, scorm: scorm };
 
   var sc = document.querySelector('a-scene');
   if (sc.hasLoaded) demarrer(); else sc.addEventListener('loaded', demarrer);

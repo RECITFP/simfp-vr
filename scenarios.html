@@ -67,6 +67,7 @@
       .brand span { color: var(--muted); }
       .logo-recit-haut { height: 34px; width: auto; background: #fff; border-radius: 6px; padding: 2px 6px; margin-right: 4px; }
       .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .bouton-enregistrer { min-width: 13em; white-space: nowrap; }
       .app-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: 6px; }
       .app-switch > * { padding: 7px 12px; color: var(--ink); text-decoration: none; white-space: nowrap; }
       .app-switch > a:hover { background: var(--bg); }
@@ -191,8 +192,10 @@
           <button id="b-importer" type="button" title="Ajouter un scénario reçu d’un collègue (.zip)">Importer</button>
           <button id="b-export" type="button" title="Le scénario ouvert, avec ses photos et vidéos, dans un fichier .zip">Exporter</button>
           <button id="b-proposer" type="button" title="Envoyer ce scénario à la personne responsable pour l’ajouter à la bibliothèque partagée">📤 Proposer à la bibliothèque</button>
+          <button id="b-scorm" type="button" title="Paquet SCORM 1.2 pour Moodle : le scénario s’ouvre dans le cours, et la note et chaque réponse vont dans le carnet de notes">🎓 Exporter pour Moodle (SCORM)</button>
           <button id="b-tout" type="button" title="Tous les scénarios 360° de ce navigateur dans un seul fichier">Tout exporter</button>
           <button id="b-web" type="button" title="Ouvrir le scénario en mode élève, dans un nouvel onglet">Ouvrir sur une page Web</button>
+          <button class="primary bouton-enregistrer" type="button" disabled title="Chaque changement est enregistré tout de suite dans ce navigateur">✓ Enregistrement auto</button>
         </div>
         <div class="actions lecture-seul">
           <button id="b-recommencer" type="button">↺ Recommencer</button>
