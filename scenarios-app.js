@@ -499,8 +499,31 @@
       ]));
     });
     if (!liste.length) c.appendChild(h('p', { 'class': 'muted small', text: 'Aucun scénario dans ce programme. Créez-en un avec « Nouveau », importez un fichier ou copiez-en un de la bibliothèque.' }));
+    // Bibliothèque partagée du programme, visible directement dans la colonne
+    var zoneBiblio = h('div', { 'class': 'biblio-colonne' });
+    c.appendChild(zoneBiblio);
+    chargerIndexBiblio().then(function (tous) {
+      var du = tous.filter(function (x) { return (x.programme || 'Autre programme') === filtre; });
+      if (!du.length) return;
+      zoneBiblio.appendChild(h('h3', { 'class': 'titre-biblio', text: '📚 Bibliothèque partagée' }));
+      du.forEach(function (x) {
+        var copie = mes.liste.filter(function (e) { return e.sc.titre === x.titre; })[0];
+        zoneBiblio.appendChild(h('div', { 'class': 'scenario-item biblio', title: copie ? 'Ouvrir votre copie' : 'Copier dans mes scénarios pour le modifier', onclick: function (ev) {
+          if (copie) { ouvrirScenario(copie.id); return; }
+          var item = ev.currentTarget; item.classList.add('charge'); message('Téléchargement de « ' + x.titre + ' »…');
+          copierDeBiblio(x).catch(function (err) { item.classList.remove('charge'); message(err.message); });
+        } }, [
+          h('div', { 'class': 'title', text: x.titre }),
+          h('div', { 'class': 'meta', text: x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille) + (copie ? ' · déjà copié' : ' · cliquer pour copier') }),
+          h('div', { 'class': 'ligne petits' }, [
+            h('a', { href: lienEleves(x.fichier), text: '▶ Jouer', title: 'Ouvrir en mode élève', onclick: function (ev) { ev.stopPropagation(); } }),
+            h('a', { href: '#', text: '🔗 Lien élèves', onclick: function (ev) { ev.preventDefault(); ev.stopPropagation(); copierLienEleves(x.fichier); } })
+          ])
+        ]));
+      });
+    });
     c.appendChild(h('div', { 'class': 'ligne', style: 'margin-top:8px' }, [
-      h('button', { type: 'button', text: '📚 Bibliothèque partagée', onclick: afficherBibliotheque }),
+      h('button', { type: 'button', text: '📚 Toute la bibliothèque…', onclick: afficherBibliotheque }),
       h('button', { type: 'button', text: 'Ajouter l’exemple', onclick: chargerExemple })
     ]));
     c.appendChild(h('p', { 'class': 'muted small rappel-partage' }, ['💾 Les scénarios sont enregistrés dans ce navigateur seulement. Pour les partager avec vos collègues ou les garder en sécurité, utilisez ', h('strong', { text: 'Exporter' }), '. ',
@@ -985,6 +1008,21 @@
   /* ---------- Bibliothèque partagée (bibliotheque-360/ publiée avec le site) ---------- */
   var COURRIEL_BIBLIO = 'jean-francois.meunier@recit.gouv.qc.ca';
   function taille(o) { return o > 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
+  var indexBiblio = null;
+  function chargerIndexBiblio() {
+    if (!indexBiblio) indexBiblio = fetch('./bibliotheque-360/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    return indexBiblio;
+  }
+  function copierLienEleves(fichier) {
+    var url = lienEleves(fichier);
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { message('Lien copié : collez-le dans Teams, Moodle ou un courriel.'); })
+      .catch(function () { window.prompt('Lien à donner aux élèves :', url); });
+  }
+  function copierDeBiblio(x) {
+    return fetch('./bibliotheque-360/' + encodeURIComponent(x.fichier)).then(function (r) { if (!r.ok) throw new Error('Fichier introuvable dans la bibliothèque.'); return r.arrayBuffer(); })
+      .then(function (buf) { return importerOctets(new Uint8Array(buf)); })
+      .then(function () { message('« ' + x.titre + ' » est copié dans « Mes scénarios ». Vous pouvez le modifier.'); });
+  }
   function afficherBibliotheque() {
     fenetre('Bibliothèque partagée', [h('p', { 'class': 'muted', text: 'Chargement…' })], [h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })]);
     fetch('./bibliotheque-360/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (liste) {
