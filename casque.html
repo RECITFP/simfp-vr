@@ -5,54 +5,54 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SimFP VR · Casque</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #0e1418; color: #e6edf3; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+      html, body { margin: 0; height: 100%; background: #0a1a21; color: #e6edf3; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
       #ui { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; z-index: 2; }
-      #ui button { font: inherit; font-size: 20px; padding: 14px 26px; border-radius: 14px; border: none; background: #4aa3ff; color: #0b1620; font-weight: 700; cursor: pointer; }
-      #ui button:disabled { background: #3a4651; color: #93a1ad; cursor: default; }
-      #credit { position: fixed; left: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(20,30,38,0.85); border: 1px solid #2c3842; border-radius: 10px; padding: 5px 10px 5px 5px; font-size: 12px; color: #c9d4dc; }
+      #ui button { font: inherit; font-size: 20px; padding: 14px 26px; border-radius: 14px; border: none; background: #5eead4; color: #042f2e; font-weight: 700; cursor: pointer; }
+      #ui button:disabled { background: #3a4651; color: #9db5bc; cursor: default; }
+      #credit { position: fixed; left: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(12,38,46,0.88); border: 1px solid #24414b; border-radius: 10px; padding: 5px 10px 5px 5px; font-size: 12px; color: #c9d4dc; }
       #credit img { height: 30px; background: #fff; border-radius: 6px; padding: 2px 5px; }
-      #credit a { color: #9fc7ff; }
+      #credit a { color: #8be9da; }
       #apropos { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.55); display: grid; place-items: center; }
       #apropos[hidden] { display: none; }
-      #apropos > div { background: #141e26; color: #e8eef2; border: 1px solid #2c3842; border-radius: 14px; padding: 22px 26px; max-width: 440px; text-align: center; font-size: 15px; }
+      #apropos > div { background: #11262f; color: #e8eef2; border: 1px solid #24414b; border-radius: 14px; padding: 22px 26px; max-width: 440px; text-align: center; font-size: 15px; }
       #apropos img { height: 64px; background: #fff; border-radius: 8px; padding: 4px 8px; }
-      #apropos a { color: #9fc7ff; }
-      #eleve { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; gap: 8px; align-items: center; background: rgba(20,30,38,0.85); border: 1px solid #2c3842; border-radius: 12px; padding: 6px 8px 6px 12px; font-size: 15px; }
-      #eleve strong { color: #9cd67a; }
-      #eleve button, #nom-carte button { font: inherit; border: 0; border-radius: 9px; padding: 6px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; }
-      #nom { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,12,16,0.75); }
+      #apropos a { color: #8be9da; }
+      #eleve { position: fixed; top: 12px; left: 12px; z-index: 3; display: flex; gap: 8px; align-items: center; background: rgba(12,38,46,0.88); border: 1px solid #24414b; border-radius: 12px; padding: 6px 8px 6px 12px; font-size: 15px; }
+      #eleve strong { color: #5eead4; }
+      #eleve button, #nom-carte button { font: inherit; border: 0; border-radius: 11px; padding: 6px 12px; background: #24414b; color: #e6edf3; cursor: pointer; }
+      #nom { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(5,20,26,0.78); }
       #nom.ouvert { display: flex; }
-      #nom-carte { background: #1a2229; border: 1px solid #2c3842; border-radius: 16px; padding: 24px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+      #nom-carte { background: #11262f; border: 1px solid #24414b; border-radius: 22px; padding: 24px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
       #nom-carte h2 { margin: 0; font-size: 22px; }
-      #nom-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
-      #nom-carte input { font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
-      #nom-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; padding: 10px; }
-      #classe-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,12,16,0.75); }
+      #nom-carte p { margin: 0; color: #9db5bc; font-size: 15px; }
+      #nom-carte input { font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 10px; border: 1px solid #24414b; background: #0a1a21; color: #e6edf3; }
+      #nom-carte button.ok { background: #5eead4; color: #042f2e; font-weight: 700; font-size: 18px; padding: 10px; }
+      #classe-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(5,20,26,0.78); }
       #classe-boite.ouvert { display: flex; }
-      #classe-carte { background: #1a2229; border: 1px solid #2c3842; border-radius: 16px; padding: 24px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+      #classe-carte { background: #11262f; border: 1px solid #24414b; border-radius: 22px; padding: 24px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
       #classe-carte h2 { margin: 0; font-size: 22px; }
-      #classe-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
-      #classe-carte input, #nom-code { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
-      #classe-carte button { font: inherit; border: 0; border-radius: 9px; padding: 8px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; }
-      #classe-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; padding: 10px; }
-      #duo-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(8,12,16,0.75); }
+      #classe-carte p { margin: 0; color: #9db5bc; font-size: 15px; }
+      #classe-carte input, #nom-code { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #24414b; background: #0a1a21; color: #e6edf3; }
+      #classe-carte button { font: inherit; border: 0; border-radius: 11px; padding: 8px 12px; background: #24414b; color: #e6edf3; cursor: pointer; }
+      #classe-carte button.ok { background: #5eead4; color: #042f2e; font-weight: 700; font-size: 18px; padding: 10px; }
+      #duo-boite { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(5,20,26,0.78); }
       #duo-boite.ouvert { display: flex; }
-      #duo-carte { background: #1a2229; border: 1px solid #2c3842; border-radius: 16px; padding: 24px; width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+      #duo-carte { background: #11262f; border: 1px solid #24414b; border-radius: 22px; padding: 24px; width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
       #duo-carte h2 { margin: 0; font-size: 22px; }
-      #duo-carte p { margin: 0; color: #93a1ad; font-size: 15px; }
+      #duo-carte p { margin: 0; color: #9db5bc; font-size: 15px; }
       #duo-nouveau, #duo-actif { display: flex; flex-direction: column; gap: 10px; }
       #duo-nouveau[hidden], #duo-actif[hidden] { display: none; }
       .duo-roles { display: grid; gap: 8px; }
-      #duo-carte input { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3842; background: #0e1418; color: #e6edf3; }
-      #duo-carte button { font: inherit; border: 0; border-radius: 9px; padding: 10px 12px; background: #2c3842; color: #e6edf3; cursor: pointer; text-align: left; }
-      #duo-carte button.ok { background: #4aa3ff; color: #0b1620; font-weight: 700; font-size: 18px; text-align: center; }
-      .duo-roles button:hover { background: #4aa3ff; color: #0b1620; }
-      .duo-code-grand { font-size: 48px; font-weight: 700; letter-spacing: .18em; color: #4aa3ff; }
-      .code-classe { display: flex; flex-direction: column; gap: 6px; color: #93a1ad; font-size: 14px; }
+      #duo-carte input { font: inherit; font-size: 22px; letter-spacing: .25em; padding: 10px 12px; border-radius: 10px; border: 1px solid #24414b; background: #0a1a21; color: #e6edf3; }
+      #duo-carte button { font: inherit; border: 0; border-radius: 11px; padding: 10px 12px; background: #24414b; color: #e6edf3; cursor: pointer; text-align: left; }
+      #duo-carte button.ok { background: #5eead4; color: #042f2e; font-weight: 700; font-size: 18px; text-align: center; }
+      .duo-roles button:hover { background: #5eead4; color: #042f2e; }
+      .duo-code-grand { font-size: 48px; font-weight: 700; letter-spacing: .18em; color: #5eead4; }
+      .code-classe { display: flex; flex-direction: column; gap: 6px; color: #9db5bc; font-size: 14px; }
       .code-classe[hidden] { display: none; }
-      #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #93a1ad; z-index: 2; text-align: center; max-width: 90vw; }
+      #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #9db5bc; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-CxYXrK7n.js"></script>
+    <script type="module" crossorigin src="./assets/casque-BNQiA4o2.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rooms-s75NFZ35.js">
   </head>
   <body>

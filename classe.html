@@ -130,6 +130,8 @@
       #journal { max-height: 30vh; overflow: auto; }
       input[type="text"] { font: inherit; width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
     </style>
+    <link rel="stylesheet" href="./theme-simfp.css?v=f7bb72a5a9" />
+    <script src="./taille.js?v=304ffc2564"></script>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   </head>
   <body>
@@ -142,6 +144,13 @@
           <a href="./scenarios.html" title="Parcours avec vos propres photos et vidéos (360° ou non)">📷 Scénarios 360°</a>
           <span class="actif" aria-current="page" title="Voir en direct ce que font les élèves dans leur casque">📡 Classe en direct</span>
         </nav>
+      </div>
+      <div class="actions">
+          <div class="theme-switch taille-switch" role="group" aria-label="Grandeur du texte et des boîtes">
+            <button type="button" data-taille="-1" title="Diminuer le texte et les boîtes" aria-label="Diminuer le texte et les boîtes">−</button>
+            <button type="button" data-taille="0" title="Revenir à la grandeur normale">100 %</button>
+            <button type="button" data-taille="1" title="Agrandir le texte et les boîtes" aria-label="Agrandir le texte et les boîtes">+</button>
+          </div>
       </div>
     </header>
     <main class="page">
