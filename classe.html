@@ -210,6 +210,7 @@
           <a href="./" title="Simulation en réalité virtuelle dans une pièce 3D">🧊 Simulation 3D</a>
           <a href="./scenarios.html" title="Parcours avec vos propres photos et vidéos (360° ou non)">📷 Scénarios 360°</a>
           <span class="actif" aria-current="page" title="Voir en direct ce que font les élèves dans leur casque">📡 Classe en direct</span>
+          <a href="./suivi.html" title="Base de suivi chiffrée : élèves, codes, scénarios à faire, résultats et fiches">📋 Suivi de la compétence</a>
         </nav>
       </div>
       <div class="actions">
@@ -229,62 +230,9 @@
           <p class="muted small">Dans le casque, l’élève ouvre la Simulation 3D ou un Scénario 360°, touche « 📡 Rejoindre la classe » et entre ce code. Ça fonctionne aussi à distance (élève à la maison). Rien n’est enregistré : vous voyez seulement ce qui se passe pendant que cette page est ouverte.</p>
           <div class="ligne"><button id="b-nouveau-code" type="button">Nouveau code</button><button id="b-copier" type="button">Copier le code</button></div>
         </div>
-        <div class="card" id="suivi">
+        <div class="card">
           <h2 style="margin-top:0">📋 Suivi de la compétence</h2>
-          <p class="muted small">Donnez à chaque élève qui veut être suivi un code de 3 lettres (facultatif : sans code, pas de suivi). À la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit ici (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Tant que la base est verrouillée, les résultats attendent dans les casques. Tout reste sur votre ordinateur.</p>
-          <div id="base-zone" class="base-zone">
-            <h3>🔒 Base de suivi chiffrée <span class="pastille-reco">recommandé</span></h3>
-            <div id="base-ferme">
-              <p id="base-dossier" class="small"></p>
-              <form id="base-deverrouiller" class="ligne" hidden autocomplete="off">
-                <input id="base-mdp" type="password" placeholder="Mot de passe administrateur" autocomplete="current-password" required style="flex:1;min-width:12em" />
-                <button type="submit" class="primary">🔓 Déverrouiller</button>
-                <button id="base-oubli" type="button" class="lien">Mot de passe oublié ?</button>
-              </form>
-              <div class="ligne" style="margin-top:6px">
-                <button id="base-creer" type="button" class="primary" hidden>Créer la base de suivi</button>
-                <button id="base-ouvrir" type="button">Ouvrir une base existante</button>
-              </div>
-              <p class="muted small">Une base SQLite chiffrée (AES-256) dans un dossier de votre ordinateur : élèves, scénarios et chaque essai, d’une séance à l’autre. Seul votre mot de passe administrateur (ou la clé de secours) l’ouvre. Une sauvegarde chiffrée par jour.</p>
-            </div>
-            <div id="base-ouverte" hidden>
-              <p id="base-etat" class="small ok"></p>
-              <div class="ligne">
-                <button id="base-gerer" type="button">👥 Élèves et codes</button>
-                <button id="base-scenarios" type="button">🎯 Scénarios à faire</button>
-                <button id="base-tableur" type="button">⬇︎ Tableau (CSV)</button>
-                <button id="base-journal" type="button">Tous les essais (CSV)</button>
-                <button id="base-securite" type="button">🛡️ Sécurité et sauvegardes</button>
-                <button id="base-verrouiller" type="button" class="primary">🔒 Verrouiller</button>
-              </div>
-            </div>
-            <p id="base-message" class="small ko" role="status"></p>
-          </div>
-          <details id="csv-zone" class="csv-zone">
-          <summary>Fichier CSV (sans mot de passe, ancienne méthode)</summary>
-          <p class="muted small">Préparez votre fichier (CSV) : une ligne par élève avec les colonnes <strong>Code</strong> et <strong>Prénom</strong>, puis une colonne par scénario de la compétence (son titre). L’élève entre son code avec son prénom; à la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit dans sa ligne (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Ouvrez le même fichier à chaque séance, du début à la fin de la compétence : il garde le meilleur essai de chaque élève. Tant que le fichier n’est pas ouvert, les résultats attendent dans les casques. Les résultats restent sur votre ordinateur.</p>
-          <div class="ligne">
-            <button id="suivi-reprendre" type="button" class="primary" hidden>↻ Reprendre</button>
-            <button id="suivi-ouvrir" type="button" class="primary">📂 Ouvrir mon fichier de suivi</button>
-            <button id="suivi-modele" type="button">Modèle de fichier</button>
-          </div>
-          <div class="ligne" style="margin-top:8px">
-            <button id="suivi-telecharger" type="button" disabled>⬇︎ Télécharger le fichier à jour</button>
-            <button id="suivi-journal" type="button" disabled>Journal des essais</button>
-          </div>
-          <p id="suivi-etat" class="small"></p>
-          </details>
-          <fieldset id="suivi-impression" class="suivi-impression" hidden>
-            <legend>🖨️ Fiches de suivi des élèves (papier)</legend>
-            <label>Compétence<input id="fiche-competence" type="text" maxlength="120" placeholder="Ex. : Construire l’ossature d’un mur" /></label>
-            <label>Élève<select id="fiche-eleve"></select></label>
-            <label class="case-fiche"><input id="fiche-resultats" type="checkbox" checked /> Inscrire les résultats déjà obtenus</label>
-            <button id="fiche-imprimer" type="button" class="primary">Imprimer</button>
-            <p class="muted small">Une page par élève : ses scénarios, ses résultats, et des cases que l’élève remplit à la main pour suivre sa progression jusqu’à la fin de la compétence.</p>
-          </fieldset>
-          <input id="suivi-fichier" type="file" accept=".csv,text/csv" hidden />
-          <p id="suivi-avis" class="small ko"></p>
-          <div id="suivi-tableau"></div>
+          <p class="muted small">Les résultats des élèves (code de 3 lettres), la base de suivi chiffrée, les codes et les fiches sont dans <a href="./suivi.html" target="_blank" rel="noopener">📋 Suivi de la compétence</a>. Ouvrez-la dans un autre onglet pendant la séance : elle reçoit les résultats avec le même code de classe.</p>
         </div>
         <div class="card">
           <h2 style="margin-top:0">Message</h2>
@@ -305,10 +253,6 @@
       </section>
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
-    <script src="./suivi.js?v=e33bb89b98"></script>
-    <script src="./suivi-base.js?v=79f93054fe"></script>
-    <script src="./classe.js?v=df8f915fea"></script>
-    <div id="fiches-impression" aria-hidden="true"></div>
-    <dialog id="base-dialogue"></dialog>
+    <script src="./classe.js?v=5938b97c19"></script>
 </body>
 </html>

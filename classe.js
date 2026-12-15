@@ -42,7 +42,8 @@
   if (window.SuiviCompetence) window.SuiviCompetence.surOuverture(function () { envoyer({ type: 'suivi?' }); });
   function changerCode(nouveau) {
     code = nouveau;
-    try { sessionStorage.setItem('simfp.salleProf', code); } catch (e) { /* rien */ }
+    // Shared with the « Suivi de la compétence » tab (same class code)
+    try { sessionStorage.setItem('simfp.salleProf', code); localStorage.setItem('simfp.salleProf', code); } catch (e) { /* rien */ }
     $('#code').textContent = code;
     eleves = {}; choisi = null; rendreGrille(); rendreVue();
     var ancien = ws; ws = null; if (ancien) try { ancien.close(); } catch (e) { /* rien */ }
@@ -61,7 +62,7 @@
     else if (d.type === 'resultat') {
       // Follow-up file: confirmed to the headset once written down (it keeps the result until then)
       if (window.SuiviCompetence && window.SuiviCompetence.recevoir(d)) envoyer({ type: 'recu', id: d.id, a: d.de });
-      e.evts.unshift({ texte: '📋 Résultat inscrit au suivi (' + d.code + ') : ' + d.scenario + ' · ' + d.score + '/' + d.maximum, ton: d.reussi ? 'bon' : 'mauvais', quand: new Date() });
+      e.evts.unshift({ texte: '📋 Résultat ' + (window.SuiviCompetence ? 'inscrit au suivi' : 'envoyé au Suivi de la compétence') + ' (' + d.code + ') : ' + d.scenario + ' · ' + d.score + '/' + d.maximum, ton: d.reussi ? 'bon' : 'mauvais', quand: new Date() });
       if (e.id === choisi) rendreJournal();
       return;
     }
@@ -268,7 +269,8 @@
   $('#b-msg-eleve').addEventListener('click', function () { envoyerMessage(false); });
   $('#b-msg-tous').addEventListener('click', function () { envoyerMessage(true); });
   $('#message').addEventListener('keydown', function (e) { if (e.key === 'Enter') envoyerMessage(!choisi); });
-  var depart = ''; try { depart = sessionStorage.getItem('simfp.salleProf') || ''; } catch (e) { depart = ''; }
+  var depart = ''; try { depart = sessionStorage.getItem('simfp.salleProf') || localStorage.getItem('simfp.salleProf') || ''; } catch (e) { depart = ''; }
+  window.addEventListener('storage', function (e) { if (e.key === 'simfp.salleProf' && C.codeSalleValide(e.newValue || '') && e.newValue !== code) changerCode(e.newValue); });
   changerCode(C.codeSalleValide(depart) ? depart : C.nouveauCodeSalle());
   window.SimFPClasse = { eleves: function () { return eleves; }, code: function () { return code; }, choisir: choisir };
 })();

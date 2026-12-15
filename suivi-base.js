@@ -165,7 +165,7 @@
       var der = par[x.code + '\u0000@'];
       return [x.code, x.prenom, x.nom, x.groupe].concat(cases, [reussis + ' / ' + scen.length + (reussis === scen.length && scen.length ? ' : compétence complète' : ''), String(critiques), der ? new Date(der).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' }) : '']);
     });
-    return { entetes: entetes, lignes: t, nom: config('competence') || 'Base de suivi', base: true };
+    return { entetes: entetes, lignes: t, nom: config('competence') || '', base: true };
   }
   function fmt(n) { return n == null ? '?' : String(Math.round(Number(n) * 10) / 10); }
   function rafraichir() { if (S()) S()._majBase(db ? versTable() : null); majEtat(); }
