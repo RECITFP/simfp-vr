@@ -150,7 +150,7 @@
       .base-fenetre { display: grid; gap: 10px; }
       .base-fenetre h2 { margin: 0; } .base-fenetre h3 { margin: 8px 0 0; font-size: 1em; }
       .base-fenetre label { display: grid; gap: 4px; font-size: .92em; }
-      .base-fenetre label.case-fiche { display: flex; align-items: center; gap: 8px; } .base-fenetre label.case-fiche input { width: auto; }
+      .base-fenetre label.case-fiche { display: flex; align-items: center; gap: 8px; } .base-fenetre label.case-fiche input { width: auto; padding: 0; margin: 0; flex: none; }
       .base-fenetre input, .base-fenetre textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
       .base-fenetre .ok { color: var(--ok); } .base-fenetre .ko { color: var(--error); }
       .cle-secours { font: 700 1.5em ui-monospace, Menlo, monospace; letter-spacing: .06em; text-align: center; padding: 12px; border: 2px dashed var(--accent); border-radius: 10px; user-select: all; }
@@ -158,6 +158,14 @@
       @media (max-width: 760px) { .base-deux { grid-template-columns: 1fr; } }
       .base-liste { max-height: 46vh; overflow: auto; }
       .base-liste input { width: 100%; min-width: 4em; box-sizing: border-box; padding: 3px 5px; }
+      .choix-scenarios fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 8px; padding: 6px 10px; display: grid; gap: 4px; }
+      .choix-scenarios legend { font-weight: 700; font-size: .9em; padding: 0 4px; }
+      .pastille-src { font-size: .75em; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--muted); }
+      .base-fenetre select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+      .cartes-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+      .carte-code { border: 1px dashed #777; padding: 10px 14px; break-inside: avoid; page-break-inside: avoid; height: 1.9in; box-sizing: border-box; }
+      .cc-titre { font-size: 9pt; color: #555; } .cc-nom { font-size: 13pt; font-weight: 700; margin-top: 4px; } .cc-nom span { font-weight: 400; font-size: 10pt; }
+      .cc-code { font: 700 30pt ui-monospace, Menlo, monospace; letter-spacing: .25em; margin: 4px 0; } .cc-aide { font-size: 9pt; }
       .bouton-fichier { display: inline-block; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--panel); }
       @media print {
         body > *:not(#fiches-impression) { display: none !important; }
@@ -190,6 +198,7 @@
     </style>
     <link rel="stylesheet" href="./theme-simfp.css?v=25dd85ab4b" />
     <script src="./taille.js?v=304ffc2564"></script>
+    <script src="./acces.js?v=e6c40651e8" data-page="classe"></script>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   </head>
   <body>
@@ -241,7 +250,8 @@
             <div id="base-ouverte" hidden>
               <p id="base-etat" class="small ok"></p>
               <div class="ligne">
-                <button id="base-gerer" type="button">👥 Élèves et scénarios</button>
+                <button id="base-gerer" type="button">👥 Élèves et codes</button>
+                <button id="base-scenarios" type="button">🎯 Scénarios à faire</button>
                 <button id="base-tableur" type="button">⬇︎ Tableau (CSV)</button>
                 <button id="base-journal" type="button">Tous les essais (CSV)</button>
                 <button id="base-securite" type="button">🛡️ Sécurité et sauvegardes</button>
@@ -296,7 +306,7 @@
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
     <script src="./suivi.js?v=e33bb89b98"></script>
-    <script src="./suivi-base.js"></script>
+    <script src="./suivi-base.js?v=79f93054fe"></script>
     <script src="./classe.js?v=df8f915fea"></script>
     <div id="fiches-impression" aria-hidden="true"></div>
     <dialog id="base-dialogue"></dialog>

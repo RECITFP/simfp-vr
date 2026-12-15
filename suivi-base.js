@@ -120,20 +120,31 @@
   function maintenant() { return new Date().toISOString(); }
   function norm(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   /** Le titre de scénario connu qui correspond (même logique que le fichier CSV), sinon il est ajouté. */
-  function scenario(titre) {
+  function scenario(titre, suivre) {
     var n = norm(titre), l = lignes('SELECT titre FROM scenarios ORDER BY ordre, titre');
-    for (var i = 0; i < l.length; i++) { var e = norm(l[i].titre); if (e && (e === n || n.indexOf(e) === 0 || e.indexOf(n) === 0)) return l[i].titre; }
+    for (var i = 0; i < l.length; i++) { var e = norm(l[i].titre); if (e && (e === n || n.indexOf(e) === 0 || e.indexOf(n) === 0)) { if (suivre) exec('UPDATE scenarios SET suivi = 1 WHERE titre = ?', [l[i].titre]); return l[i].titre; } }
     var o = (lignes('SELECT COALESCE(MAX(ordre), 0) + 1 AS o FROM scenarios')[0] || { o: 1 }).o;
-    exec('INSERT INTO scenarios (titre, ordre) VALUES (?, ?)', [String(titre).trim(), o]);
+    // A scenario outside the teacher's list: its attempts are kept, but it is shown only if the teacher wants extra scenarios added
+    exec('INSERT INTO scenarios (titre, ordre, suivi) VALUES (?, ?, ?)', [String(titre).trim(), o, suivre || config('choix') !== '1' || config('auto') === '1' ? 1 : 0]);
     return String(titre).trim();
   }
+  /* Codes de 3 lettres : sans I, O, Q (confondus avec 1, 0) ni mots gênants. */
+  var LETTRES = 'ABCDEFGHJKLMNPRSTUVWXYZ', EVITER = /^(CUL|CON|PET|PUE|ZOB|NUL|SEX|FUC|FUK|GAY|NUE|NUS|PIS|PUT|KKK|WTF|LOL|MDR|SUC|BIT|POO|ASS|FAT|KUL|KON|VOL|TUE|MAL|MOR|GRS)$/;
+  function nouveauCode(pris) {
+    for (var essai = 0; essai < 5000; essai++) {
+      var h = hasard(3), c = LETTRES[h[0] % 23] + LETTRES[h[1] % 23] + LETTRES[h[2] % 23];
+      if (!EVITER.test(c) && !pris[c]) { pris[c] = 1; return c; }
+    }
+    throw new Error('Plus de code libre.');
+  }
+  function codesPris() { var p = {}; lignes('SELECT code FROM eleves').forEach(function (x) { p[x.code] = 1; }); return p; }
   function eleve(code, prenom) {
     if (!lignes('SELECT 1 FROM eleves WHERE code = ?', [code]).length) { exec('INSERT INTO eleves (code, prenom, cree) VALUES (?, ?, ?)', [code, String(prenom || '').slice(0, 60), maintenant()]); return true; }
     return false;
   }
   /** Le tableau affiché et imprimé (mêmes colonnes que le fichier CSV) : meilleur essai par élève et scénario. */
   function versTable() {
-    var scen = lignes('SELECT titre FROM scenarios ORDER BY ordre, titre').map(function (x) { return x.titre; });
+    var scen = lignes('SELECT titre FROM scenarios WHERE suivi = 1 ORDER BY ordre, titre').map(function (x) { return x.titre; });
     var el = lignes('SELECT * FROM eleves ORDER BY groupe, prenom COLLATE NOCASE, nom COLLATE NOCASE, code');
     var es = lignes('SELECT code, scenario, score, maximum, reussi, critique, recu FROM essais ORDER BY recu');
     var par = {};
@@ -162,6 +173,8 @@
     if (db) db.close();
     db = new SQL.Database(brut || undefined);
     db.exec(SCHEMA);
+    // v2: the teacher chooses the scenarios to follow (suivi = 1); the others keep their attempts, hidden
+    if (!lignes('PRAGMA table_info(scenarios)').some(function (c) { return c.name === 'suivi'; })) db.run('ALTER TABLE scenarios ADD COLUMN suivi INTEGER NOT NULL DEFAULT 1');
   }
 
   /* ---------------- création, déverrouillage, verrouillage ---------------- */
@@ -225,22 +238,24 @@
   function importerCsv(texte) {
     var C = S(), t = C._lireCsv(texte), F = C.FIXES, col = function (re) { for (var i = 0; i < t.entetes.length; i++) if (re.test(t.entetes[i])) return i; return -1; };
     var cc = col(F.code), cp = col(F.prenom), cn = col(F.nom), cg = col(F.groupe);
-    if (cc < 0) throw new Error('Colonne « Code » introuvable dans ce fichier.');
+    if (cc < 0 && cp < 0) throw new Error('Colonne « Code » ou « Prénom » introuvable dans ce fichier.');
+    var pris = codesPris(), generes = 0;
     var fixe = function (e) { return Object.keys(F).some(function (k) { return F[k].test(e); }) || !String(e).trim(); };
     var cols = []; t.entetes.forEach(function (e, i) { if (!fixe(e)) cols.push(i); });
     var nE = 0, nR = 0, refuses = 0;
     db.run('SAVEPOINT imp');
     try {
-      cols.forEach(function (c) { scenario(t.entetes[c]); });
+      cols.forEach(function (c) { scenario(t.entetes[c], true); });
       t.lignes.forEach(function (l) {
-        var code = String(l[cc] || '').trim().toUpperCase();
+        var code = cc >= 0 ? String(l[cc] || '').trim().toUpperCase() : '';
+        if (!code && cp >= 0 && String(l[cp] || '').trim()) { code = nouveauCode(pris); generes++; }
         if (!/^\p{L}{3}$/u.test(code)) { if (code) refuses++; return; }
         var v = function (i) { return i >= 0 ? String(l[i] || '').trim().slice(0, 60) : ''; };
         if (eleve(code, v(cp))) nE++;
         exec("UPDATE eleves SET prenom = CASE WHEN ? <> '' THEN ? ELSE prenom END, nom = CASE WHEN ? <> '' THEN ? ELSE nom END, groupe = CASE WHEN ? <> '' THEN ? ELSE groupe END WHERE code = ?", [v(cp), v(cp), v(cn), v(cn), v(cg), v(cg), code]);
         cols.forEach(function (c) {
           var x = String(l[c] || '').trim(); if (!x) return;
-          var m = /(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/.exec(x), titre = scenario(t.entetes[c]);
+          var m = /(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/.exec(x), titre = scenario(t.entetes[c], true);
           var id = 'import-' + code + '-' + norm(titre);
           if (lignes('SELECT 1 FROM essais WHERE id = ?', [id]).length) return;
           exec('INSERT INTO essais (id, recu, date, code, nom, scenario, score, maximum, reussi, critique, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -251,7 +266,7 @@
       db.run('RELEASE imp');
     } catch (e) { db.run('ROLLBACK TO imp'); db.run('RELEASE imp'); throw e; }
     planifier(); rafraichir();
-    return nE + ' élève(s) ajouté(s), ' + nR + ' résultat(s) repris' + (refuses ? ', ' + refuses + ' ligne(s) ignorée(s) (code autre que 3 lettres)' : '') + '.';
+    return nE + ' élève(s) ajouté(s)' + (generes ? ' (' + generes + ' code(s) générés)' : '') + ', ' + nR + ' résultat(s) repris' + (refuses ? ', ' + refuses + ' ligne(s) ignorée(s) (code autre que 3 lettres)' : '') + '.';
   }
 
   /* ---------------- exports ---------------- */
@@ -306,7 +321,7 @@
 
   function ecranCreation() {
     fenetre('🔒 Créer la base de suivi chiffrée',
-      '<p class="small">' + (dossierPossible ? 'Vous choisirez ensuite le dossier où la garder (ex. Documents › SimFP suivi). ' : '') + 'Le mot de passe administrateur protège les noms et les résultats des élèves. <b>Sans lui ni la clé de secours, personne ne peut lire la base, pas même le RÉCIT FP.</b></p>' +
+      '<p class="small">' + (dossierPossible ? 'Vous choisirez ensuite le dossier où la garder. <b>Chrome refuse Documents, Bureau ou Téléchargements eux-mêmes</b> : dans la fenêtre, créez un nouveau dossier (ex. Documents › <i>SimFP suivi</i>), sélectionnez-le, puis « Ouvrir ». ' : '') + 'Le mot de passe administrateur protège les noms et les résultats des élèves. <b>Sans lui ni la clé de secours, personne ne peut lire la base, pas même le RÉCIT FP.</b></p>' +
       '<label>Compétence suivie (pour les fiches)<input id="bd-comp" type="text" maxlength="120" placeholder="Ex. : Construire l’ossature d’un mur"></label>' +
       '<label>Mot de passe administrateur (10 caractères et plus)<input id="bd-mdp1" type="password" minlength="10" required autocomplete="new-password"></label>' +
       '<label>Le même, encore une fois<input id="bd-mdp2" type="password" minlength="10" required autocomplete="new-password"></label>' +
@@ -323,7 +338,7 @@
           occupe(b, true, 'Création…');
           avant.then(function () { return creer(m1, $('#bd-comp').value.trim()); })
             .then(function (secours) { d.close(); ecranSecours(secours); })
-            .catch(function (e) { if (e.name !== 'AbortError') erreur(e); occupe(b, false); });
+            .catch(function (e) { erreur(e.name === 'AbortError' ? 'Aucun dossier choisi. Astuce : créez un sous-dossier (ex. « SimFP suivi ») dans Documents et choisissez-le; Chrome n’accepte pas Documents lui-même.' : e); occupe(b, false); });
         };
       });
   }
@@ -364,35 +379,138 @@
     if (!dossierPossible) { mode = 'navigateur'; return Promise.resolve(); }
     return idbLire('base-dossier').then(function (h) { if (!h) throw new Error('Aucune base mémorisée : « Ouvrir une base existante ».'); return avecDossier(h, clic !== false); });
   }
-  function ecranGerer() {
-    var scen = lignes('SELECT titre FROM scenarios ORDER BY ordre, titre').map(function (x) { return x.titre; });
-    var el = lignes('SELECT e.*, (SELECT COUNT(*) FROM essais s WHERE s.code = e.code) AS n FROM eleves e ORDER BY groupe, prenom COLLATE NOCASE, code');
-    fenetre('Élèves et scénarios',
-      '<div class="base-deux"><section><h3>Compétence et scénarios</h3>' +
+  /* Cartes à découper : prénom + code, et comment l'entrer dans le casque. */
+  function imprimerCartes(el) {
+    var z = $('#fiches-impression'), comp = config('competence');
+    z.innerHTML = '<div class="cartes-codes">' + el.map(function (x) {
+      return '<div class="carte-code"><div class="cc-titre">SimFP VR · Mon code de suivi</div><div class="cc-nom">' + esc(((x.prenom || '') + ' ' + (x.nom || '')).trim() || '______________________') + (x.groupe ? ' <span>(' + esc(x.groupe) + ')</span>' : '') + '</div>' +
+        '<div class="cc-code">' + esc(x.code) + '</div><div class="cc-aide">Au début du scénario, écris ces 3 lettres dans « Ton code de suivi ».' + (comp ? '<br>Compétence : ' + esc(comp) : '') + '</div></div>';
+    }).join('') + '</div>';
+    window.print();
+  }
+  /* Scénarios offerts : exemples et bibliothèque du site (catalogue-scenarios.json) + ceux de l'enseignant dans l'éditeur de ce navigateur. */
+  function scenariosEditeur() {
+    return new Promise(function (ok) {
+      if (!window.indexedDB) return ok([]);
+      var r = indexedDB.open('simfp', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('cles'); }; // same store as the editor (src/model/idb.ts)
+      r.onerror = function () { ok([]); };
+      r.onsuccess = function () {
+        var out = [];
+        try {
+          var c = r.result.transaction('cles').objectStore('cles').openCursor();
+          c.onsuccess = function () {
+            var cur = c.result; if (!cur) { r.result.close(); return ok(out); }
+            if (/^simfp\.scenario\./.test(String(cur.key))) { try { var x = JSON.parse(cur.value); if (x && x.title) out.push({ titre: String(x.title), programme: String(x.program || x.programme || ''), source: 'mien' }); } catch (e) { /* ignoré */ } }
+            cur.continue();
+          };
+          c.onerror = function () { ok(out); };
+        } catch (e) { ok(out); }
+      };
+    });
+  }
+  function catalogue() {
+    var site = fetch('./catalogue-scenarios.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+    return Promise.all([scenariosEditeur(), site]).then(function (r) {
+      var vus = {}, out = [];
+      r[0].concat(r[1]).forEach(function (x) { var k = norm(x.titre); if (k && !vus[k]) { vus[k] = 1; out.push(x); } });
+      return out;
+    });
+  }
+  function ecranScenarios() {
+    var base = lignes('SELECT s.titre, s.ordre, s.suivi, (SELECT COUNT(*) FROM essais e WHERE e.scenario = s.titre) AS n FROM scenarios s ORDER BY s.ordre, s.titre');
+    fenetre('🎯 Scénarios à faire et à suivre',
       '<label>Compétence<input id="bd-comp" type="text" maxlength="120" value="' + esc(config('competence')) + '"></label>' +
-      '<label>Scénarios suivis, dans l’ordre (un par ligne, le titre du scénario)<textarea id="bd-scen" rows="8">' + esc(scen.join('\n')) + '</textarea></label>' +
-      '<p class="muted small">Un scénario fait par un élève et absent de la liste y est ajouté tout seul. Retirer un titre ne supprime pas ses essais.</p>' +
-      '<button type="button" id="bd-scen-ok" class="primary">Enregistrer</button></section>' +
+      '<p class="small">Cochez les scénarios que vos élèves doivent faire pour cette compétence. Seuls ceux-là forment le tableau, le bilan « Scénarios réussis » et les fiches.</p>' +
+      '<div class="ligne"><label style="flex:1">Programme<select id="bd-prog"><option value="">Tous les programmes</option></select></label><label style="flex:1">Chercher<input id="bd-cherche" type="search" placeholder="Mot du titre"></label></div>' +
+      '<div class="base-liste choix-scenarios" id="bd-liste"><p class="muted small">Chargement de la liste…</p></div>' +
+      '<div class="ligne"><input id="bd-autre" maxlength="160" placeholder="Autre scénario (titre exact)" style="flex:1"><button type="button" id="bd-autre-ok">＋ Ajouter</button></div>' +
+      '<label class="case-fiche"><input id="bd-auto" type="checkbox"' + (config('auto') === '1' ? ' checked' : '') + '> Ajouter au tableau un scénario fait par un élève qui n’est pas dans ma liste</label>' +
+      '<p class="muted small" id="bd-compte"></p>' +
+      '<p class="small ok" id="bd-ok-msg"></p><div class="ligne"><button value="annuler" formnovalidate>Annuler</button><button type="button" id="bd-scen-ok" class="primary">Enregistrer la liste</button></div>',
+      function (d) {
+        var items = [], coche = {};
+        base.forEach(function (x) { if (x.suivi) coche[x.titre] = true; });
+        var compte = function () { var n = Object.keys(coche).filter(function (k) { return coche[k]; }).length; $('#bd-compte').textContent = n + ' scénario(s) choisi(s).'; };
+        var rendre = function () {
+          var prog = $('#bd-prog').value, q = norm($('#bd-cherche').value), z = $('#bd-liste'), groupes = {};
+          items.forEach(function (x) { if (prog && x.programme !== prog && !coche[x.titre]) return; if (q && norm(x.titre).indexOf(q) < 0) return; var g = x.programme || 'Autres scénarios'; (groupes[g] = groupes[g] || []).push(x); });
+          var noms = Object.keys(groupes).sort();
+          z.innerHTML = noms.length ? noms.map(function (g) {
+            return '<fieldset><legend>' + esc(g) + '</legend>' + groupes[g].map(function (x) {
+              return '<label class="case-fiche"><input type="checkbox" data-titre="' + esc(x.titre) + '"' + (coche[x.titre] ? ' checked' : '') + '> ' + esc(x.titre) +
+                (x.source === 'mien' ? ' <span class="pastille-src">mon scénario</span>' : x.source === 'bibliotheque' ? ' <span class="pastille-src">bibliothèque</span>' : '') +
+                (x.n ? ' <span class="muted small">· ' + x.n + ' essai(s)</span>' : '') + '</label>';
+            }).join('') + '</fieldset>';
+          }).join('') : '<p class="muted small">Aucun scénario ne correspond.</p>';
+          z.querySelectorAll('input[data-titre]').forEach(function (c) { c.onchange = function () { coche[c.dataset.titre] = c.checked; compte(); }; });
+          compte();
+        };
+        catalogue().then(function (cat) {
+          var vus = {};
+          // Scenarios already in the base first (with their attempts), then the catalogue
+          base.forEach(function (x) { vus[norm(x.titre)] = 1; var c = cat.filter(function (y) { return norm(y.titre) === norm(x.titre); })[0]; items.push({ titre: x.titre, programme: c ? c.programme : '', source: c ? c.source : '', n: x.n }); });
+          cat.forEach(function (x) { if (!vus[norm(x.titre)]) { vus[norm(x.titre)] = 1; items.push({ titre: x.titre, programme: x.programme, source: x.source, n: 0 }); } });
+          var progs = {}; items.forEach(function (x) { if (x.programme) progs[x.programme] = 1; });
+          Object.keys(progs).sort().forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; $('#bd-prog').appendChild(o); });
+          var choisi = items.filter(function (x) { return coche[x.titre] && x.programme; })[0];
+          if (choisi) $('#bd-prog').value = choisi.programme;
+          rendre();
+        });
+        $('#bd-prog').onchange = rendre; $('#bd-cherche').oninput = rendre;
+        $('#bd-autre-ok').onclick = function () {
+          var t = $('#bd-autre').value.trim(); if (!t) return;
+          if (!items.some(function (x) { return norm(x.titre) === norm(t); })) items.unshift({ titre: t, programme: $('#bd-prog').value, source: '', n: 0 });
+          coche[t] = true; $('#bd-autre').value = ''; rendre();
+        };
+        $('#bd-scen-ok').onclick = function () {
+          var choix = items.filter(function (x) { return coche[x.titre]; });
+          db.run('SAVEPOINT sc');
+          try {
+            exec('UPDATE scenarios SET suivi = 0');
+            choix.forEach(function (x, i) { exec('INSERT INTO scenarios (titre, ordre, suivi) VALUES (?, ?, 1) ON CONFLICT (titre) DO UPDATE SET ordre = excluded.ordre, suivi = 1', [x.titre, i + 1]); });
+            exec('DELETE FROM scenarios WHERE suivi = 0 AND titre NOT IN (SELECT DISTINCT scenario FROM essais)');
+            db.run('RELEASE sc');
+          } catch (e) { db.run('ROLLBACK TO sc'); db.run('RELEASE sc'); return erreur(e); }
+          config('competence', $('#bd-comp').value.trim()); config('auto', $('#bd-auto').checked ? '1' : '0'); config('choix', '1');
+          planifier(); rafraichir(); d.close(); majEtat(choix.length + ' scénario(s) à faire enregistrés.');
+        };
+      });
+  }
+  function ecranGerer(msg) {
+    var el = lignes('SELECT e.*, (SELECT COUNT(*) FROM essais s WHERE s.code = e.code) AS n FROM eleves e ORDER BY groupe, prenom COLLATE NOCASE, code');
+    fenetre('👥 Élèves et codes de suivi',
+      '<div class="base-deux"><section><h3>🎲 Générer les codes</h3>' +
+      '<label>Prénoms des élèves, un par ligne (facultatif : « Prénom ; Nom »)<textarea id="bd-gen-noms" rows="7" placeholder="Alex\nSam ; Tremblay\nNoa"></textarea></label>' +
+      '<div class="ligne"><label style="flex:1">ou nombre de codes sans nom<input id="bd-gen-n" type="number" min="1" max="200" placeholder="Ex. : 24"></label><label style="flex:1">Groupe (facultatif)<input id="bd-gen-groupe" maxlength="30" placeholder="Ex. : Gr. 2"></label></div>' +
+      '<button type="button" id="bd-gen" class="primary">🎲 Générer les codes</button>' +
+      '<p class="muted small">Chaque élève reçoit un code de 3 lettres unique (sans I, O ni Q, pour éviter la confusion avec 1 et 0). Le prénom reste sur votre ordinateur, dans la base chiffrée; l’élève n’entre que son code dans le casque.</p>' +
+      '<button type="button" id="bd-cartes"' + (el.length ? '' : ' disabled') + '>🖨️ Imprimer les cartes de codes</button>' +
+      '<p class="muted small">Une petite carte par élève (prénom et code) à découper et à remettre.</p></section>' +
       '<section><h3>Élèves (' + el.length + ')</h3>' +
       '<div class="ligne"><label class="bouton-fichier">Importer un fichier CSV<input type="file" id="bd-import" accept=".csv,text/csv" hidden></label></div>' +
-      '<p class="muted small">Colonnes reconnues : Code (3 lettres), Prénom, Nom, Groupe; un ancien fichier de suivi (avec ses résultats) est repris aussi.</p>' +
+      '<p class="muted small">Colonnes reconnues : Code (3 lettres), Prénom, Nom, Groupe; un ancien fichier de suivi (avec ses résultats) est repris aussi. Sans colonne Code, un code est généré pour chaque élève.</p>' +
       '<div class="base-liste"><table class="suivi"><tr><th>Code</th><th>Prénom</th><th>Nom</th><th>Groupe</th><th>Essais</th><th></th></tr>' +
       el.map(function (x) { return '<tr data-code="' + esc(x.code) + '"><td><b>' + esc(x.code) + '</b></td><td><input value="' + esc(x.prenom) + '" data-c="prenom" maxlength="60"></td><td><input value="' + esc(x.nom) + '" data-c="nom" maxlength="60"></td><td><input value="' + esc(x.groupe) + '" data-c="groupe" maxlength="30"></td><td>' + x.n + '</td><td><button type="button" data-suppr title="Supprimer l’élève et ses essais">✕</button></td></tr>'; }).join('') +
-      '<tr><td><input id="bd-nv-code" maxlength="3" placeholder="ABC" style="text-transform:uppercase;width:4.5em"></td><td><input id="bd-nv-prenom" maxlength="60" placeholder="Prénom"></td><td><input id="bd-nv-nom" maxlength="60" placeholder="Nom"></td><td><input id="bd-nv-groupe" maxlength="30" placeholder="Groupe"></td><td></td><td><button type="button" id="bd-nv" title="Ajouter">＋</button></td></tr>' +
+      '<tr><td><input id="bd-nv-code" maxlength="3" placeholder="auto" title="Laissez vide : un code est généré" style="text-transform:uppercase;width:4.5em"></td><td><input id="bd-nv-prenom" maxlength="60" placeholder="Prénom"></td><td><input id="bd-nv-nom" maxlength="60" placeholder="Nom"></td><td><input id="bd-nv-groupe" maxlength="30" placeholder="Groupe"></td><td></td><td><button type="button" id="bd-nv" title="Ajouter">＋</button></td></tr>' +
       '</table></div></section></div>' +
-      '<p class="small ok" id="bd-ok-msg"></p><div class="ligne"><button value="fermer" class="primary">Fermer</button></div>',
+      '<p class="small ok" id="bd-ok-msg">' + esc(msg || '') + '</p><div class="ligne"><button value="fermer" class="primary">Fermer</button></div>',
       function (d) {
         var ok = function (t) { $('#bd-ok-msg').textContent = t; erreur(''); };
-        $('#bd-scen-ok').onclick = function () {
-          var l = $('#bd-scen').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean), vus = {};
-          db.run('SAVEPOINT sc');
-          exec('DELETE FROM scenarios WHERE titre NOT IN (SELECT DISTINCT scenario FROM essais)');
-          l.forEach(function (t, i) { if (vus[norm(t)]) return; vus[norm(t)] = 1; exec('INSERT INTO scenarios (titre, ordre) VALUES (?, ?) ON CONFLICT (titre) DO UPDATE SET ordre = excluded.ordre', [t, i + 1]); });
-          exec('UPDATE scenarios SET ordre = 1000 + ordre WHERE titre NOT IN (' + (l.length ? l.map(function () { return '?'; }).join(',') : "''") + ')', l);
-          db.run('RELEASE sc');
-          config('competence', $('#bd-comp').value.trim());
-          planifier(); rafraichir(); ok('Compétence et scénarios enregistrés.');
+        $('#bd-gen').onclick = function () {
+          var noms = $('#bd-gen-noms').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean), n = Number($('#bd-gen-n').value) || 0, g = $('#bd-gen-groupe').value.trim().slice(0, 30);
+          if (!noms.length && !n) return erreur('Écrivez les prénoms (un par ligne) ou un nombre de codes.');
+          if (noms.length + n > 300) return erreur('300 codes au plus à la fois.');
+          var pris = codesPris(), faits = [];
+          db.run('SAVEPOINT gen');
+          try {
+            noms.forEach(function (l) { var p = l.split(/\s*[;,\t]\s*/); var c = nouveauCode(pris); exec('INSERT INTO eleves (code, prenom, nom, groupe, cree) VALUES (?, ?, ?, ?, ?)', [c, (p[0] || '').slice(0, 60), (p[1] || '').slice(0, 60), (p[2] || g).slice(0, 30), maintenant()]); faits.push(c); });
+            for (var i = 0; i < (noms.length ? 0 : n); i++) { var c = nouveauCode(pris); exec('INSERT INTO eleves (code, prenom, groupe, cree) VALUES (?, ?, ?, ?)', [c, '', g, maintenant()]); faits.push(c); }
+            db.run('RELEASE gen');
+          } catch (e) { db.run('ROLLBACK TO gen'); db.run('RELEASE gen'); return erreur(e); }
+          planifier(); rafraichir(); d.close(); ecranGerer(faits.length + ' code(s) générés : ' + faits.join(', ') + '. Imprimez les cartes pour les remettre.');
         };
+        $('#bd-cartes').onclick = function () { imprimerCartes(lignes('SELECT * FROM eleves ORDER BY groupe, prenom COLLATE NOCASE, code')); };
         d.querySelectorAll('tr[data-code] input').forEach(function (i) {
           i.onchange = function () { exec('UPDATE eleves SET ' + { prenom: 'prenom', nom: 'nom', groupe: 'groupe' }[i.dataset.c] + ' = ? WHERE code = ?', [i.value.trim(), i.closest('tr').dataset.code]); planifier(); rafraichir(); ok('Enregistré.'); };
         });
@@ -401,14 +519,15 @@
         });
         $('#bd-nv').onclick = function () {
           var c = $('#bd-nv-code').value.trim().toUpperCase();
-          if (!/^\p{L}{3}$/u.test(c)) return erreur('Le code a 3 lettres.');
+          if (!c) c = nouveauCode(codesPris());
+          if (!/^\p{L}{3}$/u.test(c)) return erreur('Le code a 3 lettres (ou laissez vide pour en générer un).');
           if (!eleve(c, $('#bd-nv-prenom').value.trim())) return erreur('Le code ' + c + ' existe déjà.');
           exec('UPDATE eleves SET nom = ?, groupe = ? WHERE code = ?', [$('#bd-nv-nom').value.trim(), $('#bd-nv-groupe').value.trim(), c]);
-          planifier(); rafraichir(); d.close(); ecranGerer();
+          planifier(); rafraichir(); d.close(); ecranGerer('Élève ajouté avec le code ' + c + '.');
         };
         $('#bd-import').onchange = function (e) {
           var f = e.target.files[0]; e.target.value = ''; if (!f) return;
-          f.text().then(function (t) { var m = importerCsv(t); d.close(); ecranGerer(); $('#bd-ok-msg').textContent = 'Import : ' + m; }).catch(erreur);
+          f.text().then(function (t) { var m = importerCsv(t); d.close(); ecranGerer('Import : ' + m); }).catch(erreur);
         };
       });
   }
@@ -465,7 +584,8 @@
         .catch(function (e) { majEtat(e.message); }).then(function () { occupe(b, false); });
     };
     $('#base-verrouiller').onclick = function () { verrouiller('🔒 Base verrouillée.'); };
-    $('#base-gerer').onclick = ecranGerer;
+    $('#base-gerer').onclick = function () { ecranGerer(); };
+    $('#base-scenarios').onclick = ecranScenarios;
     $('#base-securite').onclick = ecranSecurite;
     $('#base-tableur').onclick = function () { var C = S(); telecharger(new Blob([C._ecrireCsv(versTable())], { type: 'text/csv;charset=utf-8' }), 'suivi-' + jour() + '.csv'); };
     $('#base-journal').onclick = journalComplet;
