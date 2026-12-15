@@ -56,7 +56,7 @@
       .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #9db5bc; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-DySse5K0.js"></script>
+    <script type="module" crossorigin src="./assets/casque-Bq0q0zkY.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rooms-BnkeTZu3.js">
   </head>
   <body>
@@ -68,6 +68,7 @@
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
         <p>Ton prénom s'affiche sur le panneau, dans les dialogues et sur ton résultat, pour distinguer les élèves.</p>
         <input id="nom-champ" maxlength="40" autocomplete="given-name" placeholder="Prénom (et nom)" required />
+        <label class="code-classe">Code de suivi (3 lettres, si ton enseignant t’en a donné un)<input id="nom-suivi" maxlength="3" pattern="[A-Za-zÀ-ÿ]{3}" placeholder="Ex. : ABC" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:6px" /></label>
         <label class="code-classe">Code de la classe (si ton enseignant t’en a donné un)<input id="nom-code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="5 chiffres" autocomplete="off" /></label>
         <button class="ok" type="submit">Commencer</button>
       </form>

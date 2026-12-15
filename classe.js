@@ -38,6 +38,8 @@
     };
   }
   function envoyer(d) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)); }
+  // Follow-up file just opened: the headsets send the results they kept
+  if (window.SuiviCompetence) window.SuiviCompetence.surOuverture(function () { envoyer({ type: 'suivi?' }); });
   function changerCode(nouveau) {
     code = nouveau;
     try { sessionStorage.setItem('simfp.salleProf', code); } catch (e) { /* rien */ }
@@ -56,6 +58,13 @@
     if (d.type === 'etat') { e.etat = d; e.parti = false; if (d.yaw != null) e.regard = { yaw: d.yaw, pitch: d.pitch, sceneId: d.sceneId }; if (!choisi) choisir(e.id); }
     else if (d.type === 'regard') { e.regard = { yaw: d.yaw, pitch: d.pitch, sceneId: d.sceneId }; if (e.etat && d.sceneId && d.sceneId !== e.etat.sceneId) envoyer({ type: 'etat?', a: e.id }); }
     else if (d.type === 'evt') { e.evts.unshift({ texte: d.texte, ton: d.ton, quand: new Date() }); e.evts.length = Math.min(e.evts.length, 60); if (e.id === choisi) rendreJournal(); }
+    else if (d.type === 'resultat') {
+      // Follow-up file: confirmed to the headset once written down (it keeps the result until then)
+      if (window.SuiviCompetence && window.SuiviCompetence.recevoir(d)) envoyer({ type: 'recu', id: d.id, a: d.de });
+      e.evts.unshift({ texte: '📋 Résultat inscrit au suivi (' + d.code + ') : ' + d.scenario + ' · ' + d.score + '/' + d.maximum, ton: d.reussi ? 'bon' : 'mauvais', quand: new Date() });
+      if (e.id === choisi) rendreJournal();
+      return;
+    }
     else if (d.type === 'depart') { e.parti = true; }
     else if (d.type === 'image') { recevoirImage(e, d); return; }
     if (d.type !== 'regard') { rendreGrilleBientot(); if (e.id === choisi) rendreVue(); }
