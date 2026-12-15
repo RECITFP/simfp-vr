@@ -1,0 +1,9 @@
+{
+  "format": "simfp-acces-enseignant",
+  "v": 1,
+  "derivation": "PBKDF2-SHA-256",
+  "tours": 600000,
+  "sel": "/6L6mtBFCczLVQhGVyotsw==",
+  "empreinte": "48ZuUPXXzA+2OudeK0tYpx7KGfxNFlUTnP12iia1ass=",
+  "cree": "2026-12-15"
+}
