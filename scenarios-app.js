@@ -1160,7 +1160,14 @@
       h('h3', {}, [h('button', { type: 'button', text: o.titre || 'Sans titre', onclick: o.ouvrir })]),
       h('p', { 'class': 'tuile-resume', text: o.resume }),
       h('p', { 'class': 'tuile-pied', text: o.pied })
-    ].concat(o.liens ? [h('div', { 'class': 'tuile-liens' }, o.liens)] : []))]);
+    ].concat(o.liens ? [h('div', { 'class': 'tuile-liens' }, o.liens)] : [], o.modifier ? [h('div', { 'class': 'tuile-actions' }, [h('button', { type: 'button', 'class': 'primary', text: '✏️ Modifier', onclick: o.modifier })])] : []))]);
+  }
+  /* Edit mode (shared with the 3D tool): the tile launches the scenario; « Modifier » opens the editor. */
+  function modeEdition() { try { return localStorage.getItem('simfp.modeEdition') === '1'; } catch (e) { return false; } }
+  function jouerScenario(e) {
+    if (!e.sc) { ouvrirScenario(e.id); return; } // protected: its password first, in the editor
+    try { ecrireListe(); } catch (err) { /* rien */ }
+    window.open('./scenarios.html?jouer=' + encodeURIComponent(e.id), '_blank', 'noopener');
   }
   function tuileScenario(e) {
     var s = e.sc && (C.trouverScene(e.sc, e.sc.depart) || e.sc.scenes[0]), m = s && s.media && medias[s.media.id], n = nbScenesE(e), T = s && C.TYPES_MEDIA[s.mediaType];
@@ -1169,10 +1176,23 @@
       image: m && !T.video ? m.url : '', sphere: !!(T && T.sphere), icone: e.sc ? (T && T.video ? '🎬' : '📷') : '🔒',
       resume: !e.sc ? 'Scénario protégé par un mot de passe.' : (e.sc.description || 'Aucune description. Ajoutez-en une dans l’onglet « Scénario ».'),
       pied: n + (n > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie),
-      ouvrir: function () { ouvrirScenario(e.id); }
+      ouvrir: function () { jouerScenario(e); },
+      modifier: modeEdition() ? function () { ouvrirScenario(e.id); } : null
     });
   }
   var rendu = 0;
+  var caseEdition = null;
+  /* A section of the home page with an arrow to fold it (remembered in this browser, same keys as the 3D tool). */
+  function sectionRepliable(cle, titre, nombre, aide, contenu) {
+    var ferme = false; try { ferme = localStorage.getItem('simfp.section.' + cle) === '0'; } catch (e) { /* rien */ }
+    var sec = h('section', { 'class': 'section-tuiles' + (ferme ? ' fermee' : '') });
+    var bouton = h('button', { type: 'button', 'class': 'replier', 'aria-expanded': ferme ? 'false' : 'true', title: ferme ? 'Afficher la section' : 'Réduire la section',
+      onclick: function () { try { localStorage.setItem('simfp.section.' + cle, ferme ? '1' : '0'); } catch (e) { /* rien */ } rendreScenarios(); } },
+      [h('span', { 'aria-hidden': 'true', text: ferme ? '▸' : '▾' }), h('h2', { text: titre }), h('span', { 'class': 'muted', text: '(' + nombre + ')' })]);
+    sec.appendChild(h('div', { 'class': 'galerie-titre' }, [bouton, aide && !ferme ? h('span', { 'class': 'muted small', text: aide }) : null]));
+    if (!ferme) sec.appendChild(contenu());
+    return sec;
+  }
   function rendreScenarios() {
     if (LECTURE || document.body.dataset.vue !== 'galerie') return;
     var c = $('#galerie'), tour = ++rendu;
@@ -1184,15 +1204,19 @@
     var zoneBiblio = h('div', {});
     vider(c);
     c.appendChild(h('header', { 'class': 'galerie-tete' }, [
-      h('div', {}, [h('h1', { text: 'Mes scénarios 360°' }), h('p', { text: 'Choisissez une tuile pour ouvrir l’éditeur.' })]),
+      h('div', {}, [h('h1', { text: 'Scénarios 360°' }), h('p', { text: modeEdition() ? 'Mode édition : « ✏️ Modifier » ouvre l’éditeur du scénario.' : 'Choisissez une tuile pour lancer le scénario.' })]),
       h('div', { 'class': 'gestes' }, [
         h('label', { 'class': 'filter' }, ['Programme (DEP)', choix]),
+        h('label', { 'class': 'case-edition', title: 'Affiche le bouton « Modifier » sur chaque tuile' }, [caseEdition = h('input', { type: 'checkbox', onchange: function (ev) { try { localStorage.setItem('simfp.modeEdition', ev.target.checked ? '1' : '0'); } catch (err) { /* rien */ } rendreScenarios(); } }), ' ✏️ Mode édition']),
         h('button', { type: 'button', text: 'Importer', title: 'Ajouter un scénario reçu d’un collègue (.zip)', onclick: function () { $('#f-ouvrir').click(); } }),
         h('button', { id: 'b-nouveau', type: 'button', 'class': 'primary', text: '＋ Nouveau', onclick: assistant })
       ])
     ]));
-    c.appendChild(liste.length ? h('div', { 'class': 'grille-tuiles' }, liste.map(tuileScenario))
-      : h('p', { 'class': 'muted', text: (filtre === TOUS ? 'Aucun scénario pour l’instant.' : 'Aucun scénario dans ce programme.') + ' Cliquez sur « ＋ Nouveau », en haut à droite, pour en créer un.' }));
+    if (caseEdition) caseEdition.checked = modeEdition();
+    c.appendChild(sectionRepliable('miens', 'Mes scénarios', liste.length, '', function () {
+      return liste.length ? h('div', { 'class': 'grille-tuiles' }, liste.map(tuileScenario))
+        : h('p', { 'class': 'muted', text: (filtre === TOUS ? 'Aucun scénario pour l’instant.' : 'Aucun scénario dans ce programme.') + ' Cliquez sur « ＋ Nouveau », en haut à droite, pour en créer un.' });
+    }));
     c.appendChild(zoneBiblio);
     c.appendChild(h('footer', { 'class': 'galerie-pied' }, [
       h('p', { 'class': 'muted small', text: '💾 Les scénarios sont enregistrés dans ce navigateur seulement. Exportez-les pour les garder en sécurité ou les donner à un collègue.' }),
@@ -1204,8 +1228,7 @@
       if (tour !== rendu) return;
       var du = tous.filter(function (x) { return dedans(x.programme) && !mes.liste.some(function (e) { return titreE(e) === x.titre; }); });
       if (!du.length) return;
-      zoneBiblio.appendChild(h('div', { 'class': 'galerie-titre' }, [h('h2', { text: 'Bibliothèque partagée' }), h('span', { 'class': 'muted', text: 'Un clic copie le scénario chez vous, prêt à modifier.' })]));
-      zoneBiblio.appendChild(h('div', { 'class': 'grille-tuiles' }, du.map(function (x) {
+      zoneBiblio.appendChild(sectionRepliable('partages360', 'Bibliothèque partagée', du.length, 'Un clic copie le scénario chez vous, prêt à modifier.', function () { return h('div', { 'class': 'grille-tuiles' }, du.map(function (x) {
         var el = tuile({ biblio: true, titre: x.titre, programme: x.programme, image: x.vignette ? './bibliotheque-360/' + x.vignette : '', resume: x.description || 'Scénario prêt à utiliser.',
           pied: x.scenes + (x.scenes > 1 ? ' scènes' : ' scène') + ' · ' + taille(x.taille),
           ouvrir: function () {
@@ -1214,7 +1237,7 @@
           },
           liens: [h('a', { href: lienEleves(x.fichier), text: '▶ Jouer', title: 'Ouvrir en mode élève' }), h('a', { href: '#', text: '🔗 Lien élèves', onclick: function (ev) { ev.preventDefault(); copierLienEleves(x.fichier); } })] });
         return el;
-      })));
+      })); }));
     });
   }
   function idHistorique() { return (history.state && history.state.simfp360) || null; }

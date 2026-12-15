@@ -340,11 +340,19 @@ body[data-lecture] .main { display: flex !important; }
 .tuile-corps h3 button::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
 .tuile-corps .tuile-resume { flex: 1; color: var(--muted); font-size: .92em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-height: 4.4em; }
 .tuile-corps .tuile-pied { margin-top: 12px; font-size: .8em; color: var(--muted); }
+.tuile-actions { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 10px; }
+.tuile-actions button { min-height: 36px; }
+.case-edition { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; white-space: nowrap; font-size: .95em; }
+.case-edition input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .tuile-liens { position: relative; z-index: 1; display: flex; gap: 16px; margin-top: 8px; font-size: .88em; width: fit-content; }
 .tuile-liens a { color: var(--accent); }
 .tuile-scenario.charge { opacity: .55; pointer-events: none; }
 .galerie-titre { display: flex; gap: 4px 14px; align-items: baseline; flex-wrap: wrap; margin: 34px 0 14px; }
-.galerie-titre h2 { margin: 0; font-size: 1.3em; }
+.galerie-titre h2 { margin: 0; font-size: 1.3em; display: inline; }
+.galerie-titre .replier { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 10px 4px 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 10px; }
+.galerie-titre .replier:hover { background: var(--panel); }
+.galerie-titre .replier > span:first-child { display: inline-block; width: 1em; color: var(--accent); font-size: 1.2em; }
+.section-tuiles:first-of-type .galerie-titre { margin-top: 6px; }
 .galerie-pied { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 28px; }
 .galerie-pied p { flex: 1 1 320px; margin: 0; }
 
@@ -371,3 +379,4 @@ body[data-lecture] .main { display: flex !important; }
 .topbar .actions > button { padding: 4px 12px; line-height: 21px; font-size: 14px; }
 @media (max-width: 1180px) { .topbar .app-switch > * { padding-inline: 8px; } .topbar .theme-switch button { padding-inline: 7px; } }
 @media (max-width: 900px) { .topbar .actions { flex-wrap: wrap; min-width: 0; } .topbar .brand, .topbar #titre-lecture { min-width: 0; } }
+.grille-tuiles > p.muted { grid-column: 1 / -1; }
