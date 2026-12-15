@@ -108,7 +108,8 @@
       .theme-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
       .theme-switch button { border: 0; border-radius: 0; padding: 7px 10px; }
       .theme-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-      .page-suivi { grid-template-columns: 280px minmax(0, 1fr) !important; }
+      .page-suivi { grid-template-columns: minmax(0, 1100px) !important; justify-content: center; }
+      #connexion { margin: 0 0 8px; }
       .page { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px 18px; align-items: start; }
       @media (max-width: 900px) { .page { grid-template-columns: 1fr; } }
       .code-salle { font-size: 54px; font-weight: 700; letter-spacing: .18em; font-variant-numeric: tabular-nums; margin: 4px 0 8px; color: var(--accent); }
@@ -167,6 +168,8 @@
       .carte-code { border: 1px dashed #777; padding: 10px 14px; break-inside: avoid; page-break-inside: avoid; height: 1.9in; box-sizing: border-box; }
       .cc-titre { font-size: 9pt; color: #555; } .cc-nom { font-size: 13pt; font-weight: 700; margin-top: 4px; } .cc-nom span { font-weight: 400; font-size: 10pt; }
       .cc-code { font: 700 30pt ui-monospace, Menlo, monospace; letter-spacing: .25em; margin: 4px 0; } .cc-aide { font-size: 9pt; }
+      .liste-codes table { width: 100%; border-collapse: collapse; margin-top: 8px; } .liste-codes th, .liste-codes td { border-bottom: 1px solid #999; padding: 5px 8px; text-align: left; }
+      .liste-codes .lc-code { font: 700 14pt ui-monospace, Menlo, monospace; letter-spacing: .15em; } .liste-codes h1 { font-size: 16pt; margin: 0; } .lc-pied { font-size: 9pt; color: #555; margin-top: 10px; }
       .bouton-fichier { display: inline-block; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--panel); }
       @media print {
         body > *:not(#fiches-impression) { display: none !important; }
@@ -223,17 +226,9 @@
     </header>
     <main class="page page-suivi">
       <section>
-        <div class="card">
-          <h2 style="margin-top:0">Code de la classe</h2>
-          <div id="code" class="code-salle">·····</div>
-          <div id="connexion" class="etat-connexion">Connexion…</div>
-          <p class="muted small">Les résultats des scénarios arrivent ici dès que l’élève termine, s’il a entré son code de suivi. Les casques se joignent avec ce code (le même que dans 📡 Classe en direct). Gardez cette page ouverte pendant la séance : tant qu’elle est fermée ou que la base est verrouillée, les résultats attendent dans les casques.</p>
-          <div class="ligne"><button id="b-nouveau-code" type="button">Nouveau code</button><button id="b-copier" type="button">Copier le code</button></div>
-        </div>
-      </section>
-      <section>
         <div class="card" id="suivi">
           <h2 style="margin-top:0">📋 Suivi de la compétence</h2>
+          <p id="connexion" class="etat-connexion small">Connexion…</p>
           <p class="muted small">Donnez à chaque élève qui veut être suivi un code de 3 lettres (facultatif : sans code, pas de suivi). À la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit ici (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Tant que la base est verrouillée, les résultats attendent dans les casques. Tout reste sur votre ordinateur.</p>
           <div id="base-zone" class="base-zone">
             <h3>🔒 Base de suivi chiffrée <span class="pastille-reco">recommandé</span></h3>
@@ -255,6 +250,7 @@
               <div class="ligne">
                 <button id="base-gerer" type="button">👥 Élèves et codes</button>
                 <button id="base-scenarios" type="button">🎯 Scénarios à faire</button>
+                <button id="base-imprimer-codes" type="button">🖨️ Imprimer les codes des élèves</button>
                 <button id="base-tableur" type="button">⬇︎ Tableau (CSV)</button>
                 <button id="base-journal" type="button">Tous les essais (CSV)</button>
                 <button id="base-securite" type="button">🛡️ Sécurité et sauvegardes</button>
@@ -293,8 +289,8 @@
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
     <script src="./suivi.js?v=e33bb89b98"></script>
-    <script src="./suivi-base.js?v=4238759ce7"></script>
-    <script src="./suivi-page.js?v=882b868121"></script>
+    <script src="./suivi-base.js?v=afa513ac3c"></script>
+    <script src="./suivi-page.js?v=f08e82dcf6"></script>
     <div id="fiches-impression" aria-hidden="true"></div>
     <dialog id="base-dialogue"></dialog>
 </body>

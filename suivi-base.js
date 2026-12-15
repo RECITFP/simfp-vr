@@ -417,6 +417,30 @@
       return out;
     });
   }
+  /* Liste de la classe : une page avec code, prénom, nom, groupe (à afficher ou à garder). */
+  function imprimerListe(el) {
+    var z = $('#fiches-impression'), comp = config('competence');
+    z.innerHTML = '<section class="liste-codes"><h1>SimFP VR · Codes de suivi des élèves</h1>' + (comp ? '<p>Compétence : ' + esc(comp) + '</p>' : '') +
+      '<table><tr><th>Code</th><th>Prénom</th><th>Nom</th><th>Groupe</th></tr>' + el.map(function (x) { return '<tr><td class="lc-code">' + esc(x.code) + '</td><td>' + esc(x.prenom) + '</td><td>' + esc(x.nom) + '</td><td>' + esc(x.groupe) + '</td></tr>'; }).join('') +
+      '</table><p class="lc-pied">Imprimé le ' + new Date().toLocaleDateString('fr-CA', { dateStyle: 'long' }) + ' · ' + el.length + ' élève(s). Document confidentiel : à garder par l’enseignant.</p></section>';
+    window.print();
+  }
+  function ecranImprimerCodes() {
+    var el = lignes('SELECT * FROM eleves ORDER BY groupe, prenom COLLATE NOCASE, nom COLLATE NOCASE, code');
+    var groupes = {}; el.forEach(function (x) { if (x.groupe) groupes[x.groupe] = 1; });
+    var noms = Object.keys(groupes).sort();
+    fenetre('🖨️ Imprimer les codes des élèves', el.length ?
+      (noms.length > 1 ? '<label>Groupe<select id="bd-ic-groupe"><option value="">Tous les groupes (' + el.length + ' élèves)</option>' + noms.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<div class="ligne"><button type="button" id="bd-ic-cartes" class="primary">✂️ Cartes à découper (une par élève)</button><button type="button" id="bd-ic-liste">📄 Liste de la classe (une page)</button></div>' +
+      '<p class="muted small">Cartes : 10 par page, avec le prénom, le code et comment l’entrer dans le casque. Liste : code, prénom, nom et groupe de chaque élève, pour vous.</p>'
+      : '<p>Aucun élève dans la base. Ajoutez-en dans « 👥 Élèves et codes » (🎲 Générer les codes).</p>',
+      function () {
+        var choix = function () { var g = $('#bd-ic-groupe') ? $('#bd-ic-groupe').value : ''; return el.filter(function (x) { return !g || x.groupe === g; }); };
+        if ($('#bd-ic-cartes')) $('#bd-ic-cartes').onclick = function () { imprimerCartes(choix()); };
+        if ($('#bd-ic-liste')) $('#bd-ic-liste').onclick = function () { imprimerListe(choix()); };
+      });
+    var d = $('#base-dialogue form'); if (d) d.insertAdjacentHTML('beforeend', '<div class="ligne"><button value="fermer">Fermer</button></div>');
+  }
   function ecranScenarios() {
     var base = lignes('SELECT s.titre, s.ordre, s.suivi, (SELECT COUNT(*) FROM essais e WHERE e.scenario = s.titre) AS n FROM scenarios s ORDER BY s.ordre, s.titre');
     fenetre('🎯 Scénarios à faire et à suivre',
@@ -586,6 +610,7 @@
     $('#base-verrouiller').onclick = function () { verrouiller('🔒 Base verrouillée.'); };
     $('#base-gerer').onclick = function () { ecranGerer(); };
     $('#base-scenarios').onclick = ecranScenarios;
+    $('#base-imprimer-codes').onclick = ecranImprimerCodes;
     $('#base-securite').onclick = ecranSecurite;
     $('#base-tableur').onclick = function () { var C = S(); telecharger(new Blob([C._ecrireCsv(versTable())], { type: 'text/csv;charset=utf-8' }), 'suivi-' + jour() + '.csv'); };
     $('#base-journal').onclick = journalComplet;

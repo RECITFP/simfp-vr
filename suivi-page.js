@@ -11,7 +11,7 @@
   function lireCode() { try { return localStorage.getItem('simfp.salleProf') || sessionStorage.getItem('simfp.salleProf') || ''; } catch (e) { return ''; } }
   function etat(texte, ok) { var e = $('#connexion'); e.textContent = texte; e.className = 'etat-connexion ' + (ok ? 'ok' : 'ko'); }
   function envoyer(d) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)); }
-  function pret() { etat('✓ Prête à recevoir les résultats' + (recus ? ' · ' + recus + ' reçu(s) pendant cette séance' : ''), true); }
+  function pret() { etat('✓ Prête à recevoir les résultats des casques (même code de classe que 📡 Classe en direct)' + (recus ? ' · ' + recus + ' reçu(s) pendant cette séance' : ''), true); }
   function connecter() {
     var base = C.adresseRelais(PARAMS, location);
     if (!base) { etat('Le relais de la classe n’est pas configuré sur ce site.', false); return; }
@@ -36,7 +36,7 @@
     if (nouveau === code && ws) return;
     code = nouveau;
     if (memoriser) try { localStorage.setItem('simfp.salleProf', code); sessionStorage.setItem('simfp.salleProf', code); } catch (e) { /* rien */ }
-    $('#code').textContent = code;
+    if ($('#code')) $('#code').textContent = code;
     var ancien = ws; ws = null; if (ancien) try { ancien.close(); } catch (e) { /* rien */ }
     connecter();
   }
@@ -45,8 +45,6 @@
   // Code changed in the Classe en direct tab: follow it
   window.addEventListener('storage', function (e) { if (e.key === 'simfp.salleProf' && C.codeSalleValide(e.newValue || '')) changerCode(e.newValue, false); });
   document.addEventListener('DOMContentLoaded', function () {
-    $('#b-nouveau-code').addEventListener('click', function () { if (confirm('Changer de code ? Les casques connectés devront entrer le nouveau code (aussi dans Classe en direct).')) changerCode(C.nouveauCodeSalle(), true); });
-    $('#b-copier').addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(code).catch(function () {}); });
     var depart = lireCode();
     changerCode(C.codeSalleValide(depart) ? depart : C.nouveauCodeSalle(), true);
   });
