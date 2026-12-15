@@ -173,12 +173,33 @@
     if (page === 'editeur' || lire(POSTE) === '1') accueil(); else enseignant(false);
   });
 
-  /* Teacher area open: a small chip to leave it (back to the two tiles). */
+  /* Teacher area open: a « 🏠 Accueil » button in the tools bar (3D / 360° / Classe) leads back to the two tiles.
+     The editor is drawn by React after loading: wait for its bar. Without a bar, a small floating button. */
   function puce() {
-    var b = document.createElement('button');
-    b.type = 'button'; b.textContent = '🔓 Quitter l’espace enseignant'; b.title = 'Revenir à l’accueil (Élève / Enseignant)';
-    b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;font:12px -apple-system,"Segoe UI",system-ui,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid var(--line,#d8dee4);background:var(--panel,#fff);color:var(--muted,#5b6b78);cursor:pointer;opacity:.85';
-    b.onclick = function () { ecrire(CLE, null); ecrire(CLE, null, true); location.href = './'; };
-    document.body.appendChild(b);
+    function quitter(e) { if (e) e.preventDefault(); ecrire(CLE, null); ecrire(CLE, null, true); location.href = './'; }
+    function poser() {
+      var nav = document.querySelector('.topbar nav.app-switch');
+      if (!nav) return false;
+      if (nav.querySelector('.acces-accueil')) return true;
+      var a = document.createElement('a');
+      a.href = './'; a.className = 'acces-accueil'; a.textContent = '🏠 Accueil';
+      a.title = 'Revenir à l’accueil (Élève / Enseignant) : quitte l’espace enseignant';
+      a.addEventListener('click', quitter);
+      nav.insertBefore(a, nav.firstChild);
+      return true;
+    }
+    // React draws (and redraws) its bar after loading: the button is put back each time
+    poser();
+    new MutationObserver(poser).observe(document.body, { childList: true, subtree: true });
+    var n = 0, t = setInterval(function () {
+      if (document.querySelector('.topbar nav.app-switch')) { clearInterval(t); return; }
+      if (++n === 20) {
+        clearInterval(t);
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = '🏠 Accueil'; b.title = 'Revenir à l’accueil (Élève / Enseignant)';
+        b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;font:13px -apple-system,"Segoe UI",system-ui,sans-serif;padding:6px 12px;border-radius:999px;border:1px solid var(--line,#d8dee4);background:var(--panel,#fff);color:var(--ink,#14202b);cursor:pointer';
+        b.onclick = quitter; document.body.appendChild(b);
+      }
+    }, 500);
   }
 })();
