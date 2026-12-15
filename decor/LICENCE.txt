@@ -1,4 +1,11 @@
 Textures et modèles 3D de Poly Haven (https://polyhaven.com), licence CC0 (domaine public).
-laminate_floor_02, large_floor_tiles_02, grey_plaster, fabric_leather_02, cotton_jersey, potted_plant_04, wall_clock.
+laminate_floor_02, large_floor_tiles_02, oak_veneer_01, grey_plaster, fabric_leather_02, cotton_jersey, potted_plant_04, wall_clock.
 Paysages (écrans de téléviseurs, d'ordinateurs et de téléphones) : HDRI de Poly Haven, images « tonemapped », licence CC0.
 lakeside_sunrise (tv1.jpg), autumn_hill_view (tv2.jpg), drakensberg_solitary_mountain (tv3.jpg), fouriesburg_mountain_lookout (tv4.jpg).
+
+Lit d'hôpital (lit_hopital.glb) : « Simple Hospital Bed » (https://skfb.ly/owsp8) par Yvo Pors, licence Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
+Modifié pour SimFP VR (dossier outils-lit) : matelas, oreiller et cordon retirés, mis à l'échelle, couleurs ajoutées, séparé en base et partie mobile.
+
+Vue par la fenêtre des chambres (vue-parc-ville.jpg) : HDRI « Buikslotermeerplein » de Poly Haven (https://polyhaven.com/a/buikslotermeerplein), image « tonemapped », licence CC0, recadrée et réduite.
+
+Murales des chambres (murale-foret-sentier.jpg, murale-sous-bois.jpg) : HDRI « Monk's Forest » et « Rainforest Trail » de Poly Haven (https://polyhaven.com/a/monks_forest, https://polyhaven.com/a/rainforest_trail), images « tonemapped », licence CC0, recadrées et réduites.

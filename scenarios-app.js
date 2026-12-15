@@ -1901,7 +1901,17 @@
       el.src = url;
     });
   }
+  /* Photo 360° HDR (.exr) : convertie en JPG dans le navigateur (exr.js n'est chargé qu'à ce moment). */
+  function estExr(f) { return /\.exr$/i.test(f.name || ''); }
+  function preparerMedia(f) {
+    if (!f || !estExr(f)) return Promise.resolve(f);
+    message('Conversion de « ' + f.name + ' » (image HDR) en JPG…');
+    return import('./exr.js?v=1').then(function (m) { return m.exrVersJpeg(f); }).then(function (j) {
+      message('« ' + f.name + ' » converti en JPG (' + taille(j.size) + ').'); return j;
+    }, function (err) { console.error(err); message('Ce fichier EXR n’a pas pu être lu. Exportez-le en JPG, puis réessayez.'); return null; });
+  }
   function choisirMedia(scene, fichier) {
+    if (fichier && estExr(fichier)) { preparerMedia(fichier).then(function (j) { if (j) choisirMedia(scene, j); }); return; }
     if (!fichier || !scene) return;
     var video_ = /^video\//.test(fichier.type), image = /^image\//.test(fichier.type);
     if (!video_ && !image) { message('Ce fichier n’est ni une image ni une vidéo.'); return; }
@@ -2177,11 +2187,14 @@
   /* « Nouveau » : trois questions, puis un scénario déjà relié que l'on n'a plus qu'à adapter. */
   function assistant() {
     var rep = { titre: '', programme: filtre === TOUS ? PROGRAMMES[0] : filtre, type: 'question', photos: [] }, etape = 0, urls = [];
-    var fichier = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, onchange: function (e) { ajouter(e.target.files); e.target.value = ''; } });
+    var fichier = h('input', { type: 'file', accept: 'image/*,video/*,.exr', multiple: true, onchange: function (e) { ajouter(e.target.files); e.target.value = ''; } });
     function ajouter(fs) {
-      var bons = Array.prototype.filter.call(fs, function (f) { return /^(image|video)\//.test(f.type); });
-      if (bons.length < fs.length) message('Seules les photos et les vidéos sont acceptées.');
+      var liste = Array.prototype.slice.call(fs);
+      var bons = liste.filter(function (f) { return /^(image|video)\//.test(f.type) && !estExr(f); });
+      var exr = liste.filter(estExr);
+      if (bons.length + exr.length < liste.length) message('Seules les photos et les vidéos sont acceptées.');
       rep.photos = rep.photos.concat(bons); montrer();
+      exr.reduce(function (p, f) { return p.then(function () { return preparerMedia(f).then(function (j) { if (j) { rep.photos.push(j); montrer(); } }); }); }, Promise.resolve());
     }
     function liberer() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
     function montrer() {
