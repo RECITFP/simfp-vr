@@ -1226,7 +1226,8 @@
     ]));
     chargerIndexBiblio().then(function (tous) {
       if (tour !== rendu) return;
-      var du = tous.filter(function (x) { return dedans(x.programme) && !mes.liste.some(function (e) { return titreE(e) === x.titre; }); });
+      // L’original reste toujours dans la bibliothèque : un clic en fait une copie dans « Mes scénarios ».
+      var du = tous.filter(function (x) { return dedans(x.programme); });
       if (!du.length) return;
       zoneBiblio.appendChild(sectionRepliable('partages360', 'Bibliothèque partagée', du.length, 'Un clic copie le scénario chez vous, prêt à modifier.', function () { return h('div', { 'class': 'grille-tuiles' }, du.map(function (x) {
         var el = tuile({ biblio: true, titre: x.titre, programme: x.programme, image: x.vignette ? './bibliotheque-360/' + x.vignette : '', resume: x.description || 'Scénario prêt à utiliser.',

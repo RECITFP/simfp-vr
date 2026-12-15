@@ -342,7 +342,9 @@ body[data-lecture] .main { display: flex !important; }
 .tuile-corps .tuile-pied { margin-top: 12px; font-size: .8em; color: var(--muted); }
 .tuile-actions { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 10px; }
 .tuile-actions button { min-height: 36px; }
-.case-edition { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; white-space: nowrap; font-size: .95em; }
+.tuile-liens { position: relative; z-index: 1; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.tuile-liens .lien { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; font-size: .92em; }
+.case-edition { margin: 0; display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; white-space: nowrap; font-size: .95em; }
 .case-edition input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .tuile-liens { position: relative; z-index: 1; display: flex; gap: 16px; margin-top: 8px; font-size: .88em; width: fit-content; }
 .tuile-liens a { color: var(--accent); }

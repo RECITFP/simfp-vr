@@ -133,8 +133,42 @@
       .evt.bon { color: var(--ok); } .evt.mauvais { color: var(--error); }
       #journal { max-height: 30vh; overflow: auto; }
       input[type="text"] { font: inherit; width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+      .suivi-impression { margin-top: 12px; border: 1px solid var(--line, #cfd8dc); border-radius: 12px; padding: 10px 14px; display: grid; gap: 8px; }
+      .suivi-impression legend { font-weight: 700; padding: 0 6px; }
+      .suivi-impression label { display: grid; gap: 4px; font-size: .9em; }
+      .suivi-impression .case-fiche { display: flex; align-items: center; gap: 8px; }
+      .suivi-impression .case-fiche input { width: auto; }
+      #fiches-impression { display: none; }
+      @media print {
+        body > *:not(#fiches-impression) { display: none !important; }
+        body { background: #fff !important; color: #000 !important; }
+        #fiches-impression { display: block; font: 11pt/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; }
+        @page { size: letter portrait; margin: 14mm 12mm; }
+        .fiche { break-after: page; page-break-after: always; }
+        .fiche:last-child { break-after: auto; page-break-after: auto; }
+        .fiche header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 2px solid #0f6e74; padding-bottom: 6px; margin-bottom: 8px; }
+        .fiche h1 { font-size: 15pt; margin: 0; }
+        .fiche .sous { font-size: 10pt; color: #333; margin: 2px 0 0; }
+        .fiche .ident { display: grid; grid-template-columns: auto auto; gap: 2px 10px; font-size: 10pt; text-align: right; }
+        .fiche .ident b { text-align: left; }
+        .fiche .code { font: 700 13pt ui-monospace, monospace; letter-spacing: .12em; border: 1.5px solid #000; border-radius: 4px; padding: 0 6px; }
+        .fiche table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; font-size: 9.5pt; }
+        .fiche th, .fiche td { border: 1px solid #555; padding: 4px 5px; vertical-align: top; text-align: left; }
+        .fiche th { background: #e6f1f1; font-size: 8.5pt; }
+        .fiche td.vide { height: 44px; }
+        .fiche th:nth-child(1) { width: 34%; } .fiche th:nth-child(2) { width: 17%; } .fiche th:nth-child(3) { width: 12%; } .fiche th:nth-child(4) { width: 13%; }
+        .fiche .boite { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; margin-right: 3px; vertical-align: -1px; }
+        .fiche .pret { white-space: nowrap; font-size: 8.5pt; line-height: 1.6; }
+        .fiche .reussi { font-weight: 700; }
+        .fiche h2 { font-size: 11pt; margin: 8px 0 4px; }
+        .fiche .lignes div { border-bottom: 1px solid #777; height: 22px; }
+        .fiche .bilan { display: flex; gap: 16px; font-size: 10pt; margin: 4px 0; }
+        .fiche .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-top: 16px; font-size: 9pt; }
+        .fiche .signatures div { border-top: 1px solid #000; padding-top: 2px; }
+        .fiche .legende { font-size: 8pt; color: #333; margin: 2px 0 0; }
+      }
     </style>
-    <link rel="stylesheet" href="./theme-simfp.css?v=caf0e236ea" />
+    <link rel="stylesheet" href="./theme-simfp.css?v=25dd85ab4b" />
     <script src="./taille.js?v=304ffc2564"></script>
     <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
   </head>
@@ -178,6 +212,14 @@
             <button id="suivi-telecharger" type="button" disabled>⬇︎ Télécharger le fichier à jour</button>
             <button id="suivi-journal" type="button" disabled>Journal des essais</button>
           </div>
+          <fieldset id="suivi-impression" class="suivi-impression" hidden>
+            <legend>🖨️ Fiches de suivi des élèves (papier)</legend>
+            <label>Compétence<input id="fiche-competence" type="text" maxlength="120" placeholder="Ex. : Construire l’ossature d’un mur" /></label>
+            <label>Élève<select id="fiche-eleve"></select></label>
+            <label class="case-fiche"><input id="fiche-resultats" type="checkbox" checked /> Inscrire les résultats déjà obtenus</label>
+            <button id="fiche-imprimer" type="button" class="primary">Imprimer</button>
+            <p class="muted small">Une page par élève : ses scénarios, ses résultats, et des cases que l’élève remplit à la main pour suivre sa progression jusqu’à la fin de la compétence.</p>
+          </fieldset>
           <input id="suivi-fichier" type="file" accept=".csv,text/csv" hidden />
           <p id="suivi-etat" class="small"></p>
           <p id="suivi-avis" class="small ko"></p>
@@ -202,7 +244,8 @@
       </section>
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
-    <script src="./suivi.js?v=dd7c6f5a59"></script>
+    <script src="./suivi.js?v=e748408d33"></script>
     <script src="./classe.js?v=df8f915fea"></script>
-  </body>
+    <div id="fiches-impression" aria-hidden="true"></div>
+</body>
 </html>

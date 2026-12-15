@@ -180,6 +180,71 @@
     telecharger(ecrireCsv(t), 'journal-essais-' + new Date().toISOString().slice(0, 10) + '.csv');
   }
 
+  /* ---------- Fiches de suivi imprimables (une par élève) ---------- */
+  function el(tag, cls, texte) { var e = document.createElement(tag); if (cls) e.className = cls; if (texte !== undefined) e.textContent = texte; return e; }
+  function preparerImpression() {
+    var zone = $('#suivi-impression'); if (!zone) return;
+    zone.hidden = !table;
+    if (!table) return;
+    var cCode = colonne(FIXES.code), cp = colonne(FIXES.prenom), cn = colonne(FIXES.nom), sel = $('#fiche-eleve'), avant = sel.value;
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    var tous = el('option', '', 'Tous les élèves (' + table.lignes.length + ' pages)'); tous.value = ''; sel.appendChild(tous);
+    table.lignes.forEach(function (l, i) {
+      var o = el('option', '', [cp >= 0 ? l[cp] : '', cn >= 0 ? l[cn] : '', cCode >= 0 && l[cCode] ? '(' + l[cCode] + ')' : ''].join(' ').replace(/\s+/g, ' ').trim() || 'Ligne ' + (i + 2));
+      o.value = String(i); sel.appendChild(o);
+    });
+    sel.value = avant && Number(avant) < table.lignes.length ? avant : '';
+    var comp = $('#fiche-competence');
+    if (!comp.value) comp.value = String(table.nom || '').replace(/\.csv$/i, '').replace(/^suivi[-_ ]*/i, '').replace(/[-_]+/g, ' ');
+  }
+  function fiche(l, competence, avecResultats) {
+    var cCode = colonne(FIXES.code), cp = colonne(FIXES.prenom), cn = colonne(FIXES.nom), cg = colonne(FIXES.groupe), cb = colonne(FIXES.bilan), cc = colonne(FIXES.critiques), cols = colonnesScenarios();
+    var val = function (c) { return c >= 0 ? String(l[c] || '').trim() : ''; };
+    var f = el('section', 'fiche');
+    var tete = el('header'), gauche = el('div');
+    gauche.appendChild(el('h1', '', 'Fiche de suivi de la compétence'));
+    gauche.appendChild(el('p', 'sous', 'Compétence : ' + (competence || '______________________________')));
+    gauche.appendChild(el('p', 'sous', 'SimFP VR · Simulation 3D'));
+    var ident = el('div', 'ident');
+    [['Élève', (val(cp) + ' ' + val(cn)).trim() || '____________________'], ['Groupe', val(cg) || '________'], ['Code', null]].forEach(function (x) {
+      ident.appendChild(el('b', '', x[0] + ' :'));
+      if (x[1] === null) { var c = el('span'); c.appendChild(el('span', 'code', val(cCode) || '   ')); ident.appendChild(c); } else ident.appendChild(el('span', '', x[1]));
+    });
+    tete.appendChild(gauche); tete.appendChild(ident); f.appendChild(tete);
+    f.appendChild(el('p', 'legende', 'À chaque scénario fait dans le casque, note la date, coche comment tu te sens et ce que tu veux retravailler. Le résultat inscrit vient du suivi de ton enseignant (meilleur essai).'));
+    var t = el('table'), tr = t.insertRow();
+    ['Scénario', 'Résultat (enseignant)', 'Fait le', 'Je me sens prêt·e', 'Ce que je retravaille'].forEach(function (x) { tr.appendChild(el('th', '', x)); });
+    cols.forEach(function (c) {
+      var r = t.insertRow(), res = avecResultats ? val(c) : '';
+      r.insertCell().textContent = table.entetes[c];
+      var cr = r.insertCell(); cr.textContent = res; if (/^r[ée]ussi/i.test(res)) cr.className = 'reussi';
+      r.insertCell().className = 'vide';
+      var p = r.insertCell(); p.className = 'pret';
+      ['Oui', 'Presque', 'Pas encore'].forEach(function (x, i) { if (i) p.appendChild(document.createElement('br')); p.appendChild(el('span', 'boite')); p.appendChild(document.createTextNode(x)); });
+      r.insertCell().className = 'vide';
+    });
+    f.appendChild(t);
+    var b = el('div', 'bilan');
+    b.appendChild(el('span', '', 'Scénarios réussis : ' + (avecResultats && val(cb) ? val(cb) : '____ / ' + cols.length)));
+    b.appendChild(el('span', '', 'Erreurs critiques : ' + (avecResultats && val(cc) ? val(cc) : '____')));
+    f.appendChild(b);
+    [['Ce que je réussis bien', 2], ['Ce que je dois encore pratiquer', 2], ['Mon objectif pour la prochaine séance', 2], ['Commentaire de l’enseignant·e', 2]].forEach(function (x) {
+      f.appendChild(el('h2', '', x[0]));
+      var z = el('div', 'lignes'); for (var i = 0; i < x[1]; i++) z.appendChild(el('div')); f.appendChild(z);
+    });
+    var sig = el('div', 'signatures');
+    ['Signature de l’élève', 'Signature de l’enseignant·e', 'Date'].forEach(function (x) { sig.appendChild(el('div', '', x)); });
+    f.appendChild(sig);
+    return f;
+  }
+  function imprimerFiches() {
+    if (!table) return;
+    var zone = $('#fiches-impression'), choix = $('#fiche-eleve').value, comp = $('#fiche-competence').value.trim(), avec = $('#fiche-resultats').checked;
+    while (zone.firstChild) zone.removeChild(zone.firstChild);
+    (choix === '' ? table.lignes : [table.lignes[Number(choix)]]).forEach(function (l) { zone.appendChild(fiche(l, comp, avec)); });
+    window.print();
+  }
+
   /* ---------- Affichage ---------- */
   function etat(texte, ok) { var e = $('#suivi-etat'); e.textContent = texte; e.className = 'small ' + (ok ? 'ok' : 'ko'); }
   function afficher(avis) {
@@ -189,6 +254,7 @@
     $('#suivi-journal').disabled = !journal.length;
     var n = Object.keys(attente).length;
     $('#suivi-avis').textContent = avis || (n && !table ? n + ' résultat(s) en attente dans les casques : ouvrez votre fichier de suivi pour les recevoir.' : '');
+    preparerImpression();
     if (!table) return;
     var cCode = colonne(FIXES.code), cp = colonne(FIXES.prenom), cb = colonne(FIXES.bilan), cols = colonnesScenarios();
     var tab = document.createElement('table'); tab.className = 'suivi';
@@ -209,6 +275,7 @@
     $('#suivi-modele').addEventListener('click', modele);
     $('#suivi-telecharger').addEventListener('click', function () { if (table) { telecharger(ecrireCsv(table), table.nom); if (!poignee) nonEnregistre = false; } });
     $('#suivi-journal').addEventListener('click', journalCsv);
+    $('#fiche-imprimer').addEventListener('click', imprimerFiches);
     $('#suivi-fichier').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0]; e.target.value = '';
       if (f) f.text().then(function (t) { charger(t, f.name); etat('Fichier lu. Ce navigateur ne peut pas l’enregistrer tout seul : cliquez « Télécharger le fichier à jour » à la fin de la séance.', true); });

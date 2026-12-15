@@ -56,8 +56,8 @@
       .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #9db5bc; z-index: 2; text-align: center; max-width: 90vw; }
     </style>
-    <script type="module" crossorigin src="./assets/casque-C_WfKORf.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/rooms-BnkeTZu3.js">
+    <script type="module" crossorigin src="./assets/casque-4uZMsE64.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rooms-CJsoWn-t.js">
   </head>
   <body>
     <div id="status">Chargement…</div>
@@ -66,11 +66,11 @@
     <div id="nom" role="dialog" aria-modal="true" aria-labelledby="nom-titre">
       <form id="nom-carte">
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
-        <p>Ton prénom s'affiche sur le panneau, dans les dialogues et sur ton résultat, pour distinguer les élèves.</p>
-        <input id="nom-champ" maxlength="40" autocomplete="given-name" placeholder="Prénom (et nom)" required />
-        <label class="code-classe">Code de suivi (3 lettres, si ton enseignant t’en a donné un)<input id="nom-suivi" maxlength="3" pattern="[A-Za-zÀ-ÿ]{3}" placeholder="Ex. : ABC" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:6px" /></label>
-        <label class="code-classe">Code de la classe (si ton enseignant t’en a donné un)<input id="nom-code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="5 chiffres" autocomplete="off" /></label>
-        <button class="ok" type="submit">Commencer</button>
+        <p>Ton nom s'affiche sur le panneau, dans les dialogues et sur ton résultat. Ton code de suivi relie le résultat à ta ligne dans le fichier de ton enseignant.</p>
+        <input id="nom-champ" maxlength="40" autocomplete="given-name" placeholder="Prénom et nom" required />
+        <label class="code-classe">Ton code (3 lettres, donné par ton enseignant)<input id="nom-suivi" maxlength="3" pattern="[A-Za-zÀ-ÿ]{3}" placeholder="Ex. : ABC" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:6px" /></label>
+        <label class="code-classe">Code de la classe en direct (5 chiffres, au besoin)<input id="nom-code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="5 chiffres" autocomplete="off" /></label>
+        <button id="nom-ok" class="ok" type="submit">Commencer</button>
       </form>
     </div>
     <div id="classe-boite" class="boite" role="dialog" aria-modal="true" aria-labelledby="classe-titre">
