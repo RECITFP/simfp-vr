@@ -18,7 +18,9 @@
     if (lire(CLE, true) === '1') return true;
     var j = Number(lire(CLE)); return j > Date.now();
   }
-  if (ouvert()) { document.addEventListener('DOMContentLoaded', puce); return; }
+  // « 🏠 Accueil » leads to ./?accueil : the two tiles, while staying connected (the Enseignant tile then opens directly)
+  var connecte = ouvert(), voirAccueil = page === 'editeur' && params.has('accueil');
+  if (connecte && !voirAccueil) { document.addEventListener('DOMContentLoaded', puce); return; }
 
   document.documentElement.classList.add('acces-ferme');
   var css = document.createElement('style');
@@ -75,8 +77,10 @@
     if (poste) return eleve();
     contenu.appendChild(el('div', { 'class': 'ac-tuiles' }, [
       el('button', { 'class': 'ac-tuile', type: 'button', onclick: eleve }, [el('div', { 'class': 'ac-icone', text: '🎓' }), el('b', { text: 'Élève' }), el('span', { text: 'Faire les simulations 3D et les scénarios 360°. Aucune modification possible.' })]),
-      el('button', { 'class': 'ac-tuile', type: 'button', onclick: function () { enseignant(false); } }, [el('div', { 'class': 'ac-icone', text: '🧑‍🏫' }), el('b', { text: 'Enseignant' }), el('span', { text: 'Créer et modifier les scénarios, Classe en direct, suivi des élèves. Mot de passe RÉCIT FP.' })])
+      el('button', { 'class': 'ac-tuile', type: 'button', onclick: function () { if (connecte) location.href = './'; else enseignant(false); } }, [el('div', { 'class': 'ac-icone', text: '🧑‍🏫' }), el('b', { text: 'Enseignant' }), el('span', { text: connecte ? 'Vous êtes connecté sur cet ordinateur : un clic ouvre l’espace enseignant.' : 'Créer et modifier les scénarios, Classe en direct, suivi des élèves. Mot de passe RÉCIT FP.' })])
     ]));
+    if (connecte) contenu.appendChild(el('p', { 'class': 'ac-muet' }, ['🔓 Espace enseignant ouvert sur cet ordinateur' + (Number(lire(CLE)) > Date.now() ? ' jusqu’au ' + new Date(Number(lire(CLE))).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : '') + '. ',
+      el('button', { 'class': 'ac-lien', type: 'button', text: 'Se déconnecter', onclick: function () { ecrire(CLE, null); ecrire(CLE, null, true); location.href = './'; } })]));
   }
 
   function eleve() {
@@ -176,14 +180,14 @@
   /* Teacher area open: a « 🏠 Accueil » button in the tools bar (3D / 360° / Classe) leads back to the two tiles.
      The editor is drawn by React after loading: wait for its bar. Without a bar, a small floating button. */
   function puce() {
-    function quitter(e) { if (e) e.preventDefault(); ecrire(CLE, null); ecrire(CLE, null, true); location.href = './'; }
+    function quitter(e) { if (e) e.preventDefault(); location.href = './?accueil'; }
     function poser() {
       var nav = document.querySelector('.topbar nav.app-switch');
       if (!nav) return false;
       if (nav.querySelector('.acces-accueil')) return true;
       var a = document.createElement('a');
-      a.href = './'; a.className = 'acces-accueil'; a.textContent = '🏠 Accueil';
-      a.title = 'Revenir à l’accueil (Élève / Enseignant) : quitte l’espace enseignant';
+      a.href = './?accueil'; a.className = 'acces-accueil'; a.textContent = '🏠 Accueil';
+      a.title = 'Revenir à l’accueil (Élève / Enseignant). Pour fermer l’espace enseignant : « Se déconnecter » sur l’accueil.';
       a.addEventListener('click', quitter);
       nav.insertBefore(a, nav.firstChild);
       return true;

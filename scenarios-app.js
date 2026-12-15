@@ -1162,10 +1162,19 @@
       h('p', { 'class': 'tuile-pied', text: o.pied })
     ].concat(o.liens ? [h('div', { 'class': 'tuile-liens' }, o.liens)] : [], o.modifier ? [h('div', { 'class': 'tuile-actions' }, [h('button', { type: 'button', 'class': 'primary', text: '✏️ Modifier', onclick: o.modifier })])] : []))]);
   }
-  /* Edit mode (shared with the 3D tool): the tile launches the scenario; « Modifier » opens the editor. */
-  function modeEdition() { try { return localStorage.getItem('simfp.modeEdition') === '1'; } catch (e) { return false; } }
+  /* Teacher area: the tile opens the editor; « ▶ Essayer » launches the scenario as the student will see it. */
   function jouerScenario(e) {
     if (!e.sc) { ouvrirScenario(e.id); return; } // protected: its password first, in the editor
+    // Incomplete (no scene, broken link…): say why here, with a way to fix it or delete it, instead of a dead end in the student page
+    var pbs = C.valider(e.sc).filter(function (x) { return x.niveau === 'erreur'; });
+    if (pbs.length) {
+      fenetre('Scénario incomplet', [h('p', { text: '« ' + (titreE(e) || 'Sans titre') + ' » ne peut pas encore être joué :' }), h('ul', {}, pbs.map(function (x) { return h('li', { text: x.message }); }))], [
+        h('button', { type: 'button', 'class': 'primary', text: 'Ouvrir dans l’éditeur', onclick: function () { fermerFenetre(); ouvrirScenario(e.id); } }),
+        h('button', { type: 'button', 'class': 'danger', text: 'Supprimer ce scénario', onclick: function () { fermerFenetre(); supprimer(e); } }),
+        h('button', { type: 'button', text: 'Fermer', onclick: fermerFenetre })
+      ]);
+      return;
+    }
     try { ecrireListe(); } catch (err) { /* rien */ }
     window.open('./scenarios.html?jouer=' + encodeURIComponent(e.id), '_blank', 'noopener');
   }
@@ -1176,12 +1185,11 @@
       image: m && !T.video ? m.url : '', sphere: !!(T && T.sphere), icone: e.sc ? (T && T.video ? '🎬' : '📷') : '🔒',
       resume: !e.sc ? 'Scénario protégé par un mot de passe.' : (e.sc.description || 'Aucune description. Ajoutez-en une dans l’onglet « Scénario ».'),
       pied: n + (n > 1 ? ' scènes' : ' scène') + ' · modifié le ' + dateCourte(e.modifie),
-      ouvrir: function () { jouerScenario(e); },
-      modifier: modeEdition() ? function () { ouvrirScenario(e.id); } : null
+      ouvrir: function () { ouvrirScenario(e.id); },
+      liens: [h('button', { type: 'button', 'class': 'lien', text: '✏️ Modifier', onclick: function () { ouvrirScenario(e.id); } }), h('button', { type: 'button', 'class': 'lien', text: '▶ Essayer', title: 'Lancer le scénario comme l’élève le verra', onclick: function () { jouerScenario(e); } }), h('button', { type: 'button', 'class': 'lien', text: '🗑️ Supprimer', title: 'Supprimer ce scénario de ce navigateur', onclick: function () { supprimer(e); } })]
     });
   }
   var rendu = 0;
-  var caseEdition = null;
   /* A section of the home page with an arrow to fold it (remembered in this browser, same keys as the 3D tool). */
   function sectionRepliable(cle, titre, nombre, aide, contenu) {
     var ferme = false; try { ferme = localStorage.getItem('simfp.section.' + cle) === '0'; } catch (e) { /* rien */ }
@@ -1204,15 +1212,13 @@
     var zoneBiblio = h('div', {});
     vider(c);
     c.appendChild(h('header', { 'class': 'galerie-tete' }, [
-      h('div', {}, [h('h1', { text: 'Scénarios 360°' }), h('p', { text: modeEdition() ? 'Mode édition : « ✏️ Modifier » ouvre l’éditeur du scénario.' : 'Choisissez une tuile pour lancer le scénario.' })]),
+      h('div', {}, [h('h1', { text: 'Scénarios 360°' }), h('p', { text: 'Cliquez sur une tuile pour modifier le scénario; « ▶ Essayer » le lance comme l’élève le verra.' })]),
       h('div', { 'class': 'gestes' }, [
         h('label', { 'class': 'filter' }, ['Programme (DEP)', choix]),
-        h('label', { 'class': 'case-edition', title: 'Affiche le bouton « Modifier » sur chaque tuile' }, [caseEdition = h('input', { type: 'checkbox', onchange: function (ev) { try { localStorage.setItem('simfp.modeEdition', ev.target.checked ? '1' : '0'); } catch (err) { /* rien */ } rendreScenarios(); } }), ' ✏️ Mode édition']),
         h('button', { type: 'button', text: 'Importer', title: 'Ajouter un scénario reçu d’un collègue (.zip)', onclick: function () { $('#f-ouvrir').click(); } }),
         h('button', { id: 'b-nouveau', type: 'button', 'class': 'primary', text: '＋ Nouveau', onclick: assistant })
       ])
     ]));
-    if (caseEdition) caseEdition.checked = modeEdition();
     c.appendChild(sectionRepliable('miens', 'Mes scénarios', liste.length, '', function () {
       return liste.length ? h('div', { 'class': 'grille-tuiles' }, liste.map(tuileScenario))
         : h('p', { 'class': 'muted', text: (filtre === TOUS ? 'Aucun scénario pour l’instant.' : 'Aucun scénario dans ce programme.') + ' Cliquez sur « ＋ Nouveau », en haut à droite, pour en créer un.' });
