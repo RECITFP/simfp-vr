@@ -55,8 +55,10 @@
       .code-classe { display: flex; flex-direction: column; gap: 6px; color: #9db5bc; font-size: 14px; }
       .code-classe[hidden] { display: none; }
       #status { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #9db5bc; z-index: 2; text-align: center; max-width: 90vw; }
-    </style>
-    <script type="module" crossorigin src="./assets/casque-4uZMsE64.js"></script>
+          .note-suivi { margin: -4px 0 4px; font-size: .85em; color: #f0b35b; }
+      .note-suivi[hidden] { display: none; }
+</style>
+    <script type="module" crossorigin src="./assets/casque-DBRO5G3v.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rooms-CJsoWn-t.js">
   </head>
   <body>
@@ -66,9 +68,10 @@
     <div id="nom" role="dialog" aria-modal="true" aria-labelledby="nom-titre">
       <form id="nom-carte">
         <h2 id="nom-titre">Qui fait la simulation ?</h2>
-        <p>Ton nom s'affiche sur le panneau, dans les dialogues et sur ton résultat. Ton code de suivi relie le résultat à ta ligne dans le fichier de ton enseignant.</p>
+        <p>Ton nom s'affiche sur le panneau, dans les dialogues et sur ton résultat. Si ton enseignant t’a donné un code de suivi, entre-le : il relie ton résultat à ta ligne dans son fichier.</p>
         <input id="nom-champ" maxlength="40" autocomplete="given-name" placeholder="Prénom et nom" required />
-        <label class="code-classe">Ton code (3 lettres, donné par ton enseignant)<input id="nom-suivi" maxlength="3" pattern="[A-Za-zÀ-ÿ]{3}" placeholder="Ex. : ABC" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:6px" /></label>
+        <label class="code-classe">Ton code de suivi (3 lettres, facultatif)<input id="nom-suivi" maxlength="3" pattern="[A-Za-zÀ-ÿ]{3}" placeholder="Ex. : ABC" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:6px" /></label>
+        <p id="nom-sans-suivi" class="note-suivi">Sans code, pas de suivi : ton résultat ne sera pas ajouté au fichier de suivi de ton enseignant.</p>
         <label class="code-classe">Code de la classe en direct (5 chiffres, au besoin)<input id="nom-code" inputmode="numeric" maxlength="5" pattern="\d{5}" placeholder="5 chiffres" autocomplete="off" /></label>
         <button id="nom-ok" class="ok" type="submit">Commencer</button>
       </form>

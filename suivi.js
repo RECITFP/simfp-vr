@@ -15,6 +15,7 @@
   var nonEnregistre = false;
   var attente = {};     // results received while no file was open (the headsets keep them)
   var surOuverture = null;
+  var enBase = false;   // true while the encrypted base drives the table (suivi-base.js)
   function $(s) { return document.querySelector(s); }
 
   /* ---------- CSV ---------- */
@@ -76,6 +77,11 @@
   function recevoir(r) {
     if (!r || typeof r.code !== 'string' || !/^\p{L}{3}$/u.test(r.code)) return false;
     if (journal.some(function (x) { return x.id === r.id; })) return true; // déjà reçu (renvoi après une coupure)
+    // Encrypted follow-up base open (suivi-base.js): the result goes there; locked: the headset keeps it
+    if (enBase) {
+      if (!window.SuiviBase || !window.SuiviBase.recevoir(r)) { attente[r.id] = true; afficher(''); return false; }
+      delete attente[r.id]; journal.push(r); afficher(''); return true;
+    }
     // No file open yet: not confirmed, so the headset keeps it and sends it again once the file is open
     if (!table) { attente[r.id] = true; afficher(''); return false; }
     delete attente[r.id];
@@ -253,7 +259,7 @@
     $('#suivi-telecharger').disabled = !table;
     $('#suivi-journal').disabled = !journal.length;
     var n = Object.keys(attente).length;
-    $('#suivi-avis').textContent = avis || (n && !table ? n + ' résultat(s) en attente dans les casques : ouvrez votre fichier de suivi pour les recevoir.' : '');
+    $('#suivi-avis').textContent = avis || (n && !table ? n + ' résultat(s) en attente dans les casques : ' + (enBase || (window.SuiviBase && document.querySelector('#base-deverrouiller:not([hidden])')) ? 'déverrouillez la base de suivi' : 'ouvrez votre base ou votre fichier de suivi') + ' pour les recevoir.' : '');
     preparerImpression();
     if (!table) return;
     var cCode = colonne(FIXES.code), cp = colonne(FIXES.prenom), cb = colonne(FIXES.bilan), cols = colonnesScenarios();
@@ -291,5 +297,16 @@
   });
   window.addEventListener('beforeunload', function (e) { if (nonEnregistre) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.SuiviCompetence = { recevoir: recevoir, surOuverture: function (f) { surOuverture = f; }, _table: function () { return table; }, _charger: charger };
+  /* Called by suivi-base.js: t = table built from the base (open), null = base locked. */
+  function majBase(t) {
+    if (t) {
+      var premier = !enBase || !table;
+      enBase = true; table = t; poignee = null; nonEnregistre = false; $('#suivi-reprendre').hidden = true;
+      if (premier) attente = {};
+      afficher('');
+      if (premier && surOuverture) surOuverture(); // the headsets send what they kept
+    } else if (enBase) { table = null; afficher(''); }
+  }
+  window.SuiviCompetence = { recevoir: recevoir, surOuverture: function (f) { surOuverture = f; }, _table: function () { return table; }, _charger: charger,
+    _majBase: majBase, _lireCsv: lireCsv, _ecrireCsv: ecrireCsv, FIXES: FIXES };
 })();

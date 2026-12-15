@@ -139,6 +139,26 @@
       .suivi-impression .case-fiche { display: flex; align-items: center; gap: 8px; }
       .suivi-impression .case-fiche input { width: auto; }
       #fiches-impression { display: none; }
+      .base-zone { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; margin: 10px 0; background: var(--soft); }
+      .base-zone h3 { margin: 0 0 6px; font-size: 1em; }
+      .pastille-reco { font-size: .75em; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 1px 8px; vertical-align: middle; }
+      .base-zone .ok { color: var(--ok); } .base-zone .ko { color: var(--error); }
+      button.lien { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 4px; cursor: pointer; }
+      .csv-zone { margin: 10px 0; } .csv-zone summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+      #base-dialogue { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); max-width: min(920px, 94vw); width: 100%; padding: 18px 22px; }
+      #base-dialogue::backdrop { background: rgba(0,0,0,.45); }
+      .base-fenetre { display: grid; gap: 10px; }
+      .base-fenetre h2 { margin: 0; } .base-fenetre h3 { margin: 8px 0 0; font-size: 1em; }
+      .base-fenetre label { display: grid; gap: 4px; font-size: .92em; }
+      .base-fenetre label.case-fiche { display: flex; align-items: center; gap: 8px; } .base-fenetre label.case-fiche input { width: auto; }
+      .base-fenetre input, .base-fenetre textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+      .base-fenetre .ok { color: var(--ok); } .base-fenetre .ko { color: var(--error); }
+      .cle-secours { font: 700 1.5em ui-monospace, Menlo, monospace; letter-spacing: .06em; text-align: center; padding: 12px; border: 2px dashed var(--accent); border-radius: 10px; user-select: all; }
+      .base-deux { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 18px; }
+      @media (max-width: 760px) { .base-deux { grid-template-columns: 1fr; } }
+      .base-liste { max-height: 46vh; overflow: auto; }
+      .base-liste input { width: 100%; min-width: 4em; box-sizing: border-box; padding: 3px 5px; }
+      .bouton-fichier { display: inline-block; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--panel); }
       @media print {
         body > *:not(#fiches-impression) { display: none !important; }
         body { background: #fff !important; color: #000 !important; }
@@ -202,7 +222,37 @@
         </div>
         <div class="card" id="suivi">
           <h2 style="margin-top:0">📋 Suivi de la compétence</h2>
-          <p class="muted small">Donnez à chaque élève un code de 3 lettres. Préparez votre fichier (CSV) : une ligne par élève avec les colonnes <strong>Code</strong> et <strong>Prénom</strong>, puis une colonne par scénario de la compétence (son titre). L’élève entre son code avec son prénom; à la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit dans sa ligne (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Ouvrez le même fichier à chaque séance, du début à la fin de la compétence : il garde le meilleur essai de chaque élève. Tant que le fichier n’est pas ouvert, les résultats attendent dans les casques. Les résultats restent sur votre ordinateur.</p>
+          <p class="muted small">Donnez à chaque élève qui veut être suivi un code de 3 lettres (facultatif : sans code, pas de suivi). À la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit ici (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Tant que la base est verrouillée, les résultats attendent dans les casques. Tout reste sur votre ordinateur.</p>
+          <div id="base-zone" class="base-zone">
+            <h3>🔒 Base de suivi chiffrée <span class="pastille-reco">recommandé</span></h3>
+            <div id="base-ferme">
+              <p id="base-dossier" class="small"></p>
+              <form id="base-deverrouiller" class="ligne" hidden autocomplete="off">
+                <input id="base-mdp" type="password" placeholder="Mot de passe administrateur" autocomplete="current-password" required style="flex:1;min-width:12em" />
+                <button type="submit" class="primary">🔓 Déverrouiller</button>
+                <button id="base-oubli" type="button" class="lien">Mot de passe oublié ?</button>
+              </form>
+              <div class="ligne" style="margin-top:6px">
+                <button id="base-creer" type="button" class="primary" hidden>Créer la base de suivi</button>
+                <button id="base-ouvrir" type="button">Ouvrir une base existante</button>
+              </div>
+              <p class="muted small">Une base SQLite chiffrée (AES-256) dans un dossier de votre ordinateur : élèves, scénarios et chaque essai, d’une séance à l’autre. Seul votre mot de passe administrateur (ou la clé de secours) l’ouvre. Une sauvegarde chiffrée par jour.</p>
+            </div>
+            <div id="base-ouverte" hidden>
+              <p id="base-etat" class="small ok"></p>
+              <div class="ligne">
+                <button id="base-gerer" type="button">👥 Élèves et scénarios</button>
+                <button id="base-tableur" type="button">⬇︎ Tableau (CSV)</button>
+                <button id="base-journal" type="button">Tous les essais (CSV)</button>
+                <button id="base-securite" type="button">🛡️ Sécurité et sauvegardes</button>
+                <button id="base-verrouiller" type="button" class="primary">🔒 Verrouiller</button>
+              </div>
+            </div>
+            <p id="base-message" class="small ko" role="status"></p>
+          </div>
+          <details id="csv-zone" class="csv-zone">
+          <summary>Fichier CSV (sans mot de passe, ancienne méthode)</summary>
+          <p class="muted small">Préparez votre fichier (CSV) : une ligne par élève avec les colonnes <strong>Code</strong> et <strong>Prénom</strong>, puis une colonne par scénario de la compétence (son titre). L’élève entre son code avec son prénom; à la fin de chaque scénario de la Simulation 3D, son résultat s’inscrit dans sa ligne (meilleur essai) et le bilan « Scénarios réussis » est recalculé. Ouvrez le même fichier à chaque séance, du début à la fin de la compétence : il garde le meilleur essai de chaque élève. Tant que le fichier n’est pas ouvert, les résultats attendent dans les casques. Les résultats restent sur votre ordinateur.</p>
           <div class="ligne">
             <button id="suivi-reprendre" type="button" class="primary" hidden>↻ Reprendre</button>
             <button id="suivi-ouvrir" type="button" class="primary">📂 Ouvrir mon fichier de suivi</button>
@@ -212,6 +262,8 @@
             <button id="suivi-telecharger" type="button" disabled>⬇︎ Télécharger le fichier à jour</button>
             <button id="suivi-journal" type="button" disabled>Journal des essais</button>
           </div>
+          <p id="suivi-etat" class="small"></p>
+          </details>
           <fieldset id="suivi-impression" class="suivi-impression" hidden>
             <legend>🖨️ Fiches de suivi des élèves (papier)</legend>
             <label>Compétence<input id="fiche-competence" type="text" maxlength="120" placeholder="Ex. : Construire l’ossature d’un mur" /></label>
@@ -221,7 +273,6 @@
             <p class="muted small">Une page par élève : ses scénarios, ses résultats, et des cases que l’élève remplit à la main pour suivre sa progression jusqu’à la fin de la compétence.</p>
           </fieldset>
           <input id="suivi-fichier" type="file" accept=".csv,text/csv" hidden />
-          <p id="suivi-etat" class="small"></p>
           <p id="suivi-avis" class="small ko"></p>
           <div id="suivi-tableau"></div>
         </div>
@@ -244,8 +295,10 @@
       </section>
     </main>
     <script src="./scenarios-core.js?v=f28c53182b"></script>
-    <script src="./suivi.js?v=e748408d33"></script>
+    <script src="./suivi.js?v=e33bb89b98"></script>
+    <script src="./suivi-base.js"></script>
     <script src="./classe.js?v=df8f915fea"></script>
     <div id="fiches-impression" aria-hidden="true"></div>
+    <dialog id="base-dialogue"></dialog>
 </body>
 </html>
