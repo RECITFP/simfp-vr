@@ -18,6 +18,76 @@
     if (lire(CLE, true) === '1') return true;
     var j = Number(lire(CLE)); return j > Date.now();
   }
+  var enc = new TextEncoder();
+  function b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function deb64(t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function pbkdf2(mdp, sel, tours) {
+    return crypto.subtle.importKey('raw', enc.encode(String(mdp).normalize('NFC')), 'PBKDF2', false, ['deriveBits'])
+      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sel, iterations: tours, hash: 'SHA-256' }, k, 256); })
+      .then(function (b) { return new Uint8Array(b); });
+  }
+  function empreinte(mdp, sel, tours) { return pbkdf2(mdp, sel, tours).then(b64); }
+  var reglage = fetch('./acces-enseignant.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  function verifier(mdp) {
+    return reglage.then(function (c) { if (!c) return true; return empreinte(mdp, deb64(c.sel), c.tours).then(function (e) { return e === c.empreinte; }); });
+  }
+
+  /* Teacher token for the class relay (SIMFP-003). The relay checks the teacher role itself: it keeps only
+     SHA-256 of this token (secret JETON_PROF). Same formula as relais/jeton-relais.mjs (jetonDe):
+     PBKDF2-SHA-256(password, "simfp-relais|" + salt of acces-enseignant.json, 100 000 rounds), hex.
+     Kept like the access itself: 30 days on this computer, or for this tab only. */
+  var JETON = 'simfp.jetonProf';
+  function jetonDe(mdp, c) {
+    var pre = enc.encode('simfp-relais|'), sel = deb64(c.sel), tout = new Uint8Array(pre.length + sel.length);
+    tout.set(pre); tout.set(sel, pre.length);
+    return pbkdf2(mdp, tout, 100000).then(function (b) { var h = ''; for (var i = 0; i < b.length; i++) h += (b[i] < 16 ? '0' : '') + b[i].toString(16); return h; });
+  }
+  function garderJeton(mdp) {
+    return reglage.then(function (c) {
+      if (!c || !mdp) return '';
+      return jetonDe(mdp, c).then(function (j) {
+        var longtemps = Number(lire(CLE)) > Date.now();
+        ecrire(JETON, longtemps ? j : null); ecrire(JETON, longtemps ? null : j, true);
+        return j;
+      });
+    }).catch(function () { return ''; });
+  }
+  function oublierJeton() { ecrire(JETON, null); ecrire(JETON, null, true); }
+  var demande = null;
+  /** The token, or the password asked once in a small window when it is missing (or was refused). */
+  function jetonProf() {
+    var j = lire(JETON, true) || lire(JETON);
+    if (j) return Promise.resolve(j);
+    return reglage.then(function (c) {
+      if (!c) return ''; // common password not installed: the relay does not check either
+      if (demande) return demande;
+      demande = new Promise(function (ok) {
+        var fond = document.createElement('div');
+        fond.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,"Segoe UI",system-ui,sans-serif';
+        var boite = document.createElement('form');
+        boite.style.cssText = 'background:var(--panel,#fff);color:var(--ink,#14202b);border-radius:16px;padding:22px;width:min(420px,100%);display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)';
+        var titre = document.createElement('b'); titre.textContent = '🧑‍🏫 Mot de passe des enseignants RÉCIT FP';
+        var texte = document.createElement('p'); texte.style.margin = '0'; texte.textContent = 'Le relais de la classe le demande une fois pour vous reconnaître comme enseignant. Les casques des élèves n’en ont pas besoin.';
+        var champ = document.createElement('input'); champ.type = 'password'; champ.autocomplete = 'current-password'; champ.required = true;
+        champ.style.cssText = 'font:inherit;padding:10px 12px;border:1px solid var(--line,#d8dee4);border-radius:10px';
+        var err = document.createElement('p'); err.style.cssText = 'margin:0;min-height:1.2em;color:var(--error,#b42318)'; err.setAttribute('role', 'alert');
+        var b = document.createElement('button'); b.type = 'submit'; b.textContent = 'Valider';
+        b.style.cssText = 'font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 16px;background:var(--accent,#0f6cbd);color:#fff;font-weight:600;justify-self:start';
+        [titre, texte, champ, err, b].forEach(function (e) { boite.appendChild(e); });
+        fond.appendChild(boite); document.body.appendChild(fond); champ.focus();
+        boite.addEventListener('submit', function (e) {
+          e.preventDefault(); err.textContent = ''; b.disabled = true;
+          verifier(champ.value).then(function (bon) {
+            if (!bon) { b.disabled = false; err.textContent = 'Mot de passe incorrect.'; champ.select(); return; }
+            garderJeton(champ.value).then(function (jt) { fond.remove(); demande = null; ok(jt); });
+          });
+        });
+      });
+      return demande;
+    });
+  }
+  window.SimfpAcces = { jetonProf: jetonProf, oublierJeton: oublierJeton };
+
   // « 🏠 Accueil » leads to ./?accueil : the two tiles, while staying connected (the Enseignant tile then opens directly)
   var connecte = ouvert(), voirAccueil = page === 'editeur' && params.has('accueil');
   if (connecte && !voirAccueil) { document.addEventListener('DOMContentLoaded', puce); return; }
@@ -45,22 +115,10 @@
     '#acces .ac-liste a:hover{outline:2px solid var(--accent,#0f6cbd)}#acces .ac-liste img{width:72px;height:40px;object-fit:cover;border-radius:6px}';
   document.head.appendChild(css);
 
-  var enc = new TextEncoder();
-  function b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
-  function deb64(t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-  function empreinte(mdp, sel, tours) {
-    return crypto.subtle.importKey('raw', enc.encode(String(mdp).normalize('NFC')), 'PBKDF2', false, ['deriveBits'])
-      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sel, iterations: tours, hash: 'SHA-256' }, k, 256); })
-      .then(function (b) { return b64(new Uint8Array(b)); });
-  }
-  var reglage = fetch('./acces-enseignant.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-  function verifier(mdp) {
-    return reglage.then(function (c) { if (!c) return true; return empreinte(mdp, deb64(c.sel), c.tours).then(function (e) { return e === c.empreinte; }); });
-  }
-  function entrer(retenir) {
+  function entrer(retenir, mdp) {
     ecrire(POSTE, null);
     if (retenir) ecrire(CLE, String(Date.now() + JOURS * 864e5)); else { ecrire(CLE, null); ecrire(CLE, '1', true); }
-    location.reload();
+    garderJeton(mdp).then(function () { location.reload(); });
   }
   function el(tag, attrs, enfants) {
     var e = document.createElement(tag);
@@ -80,7 +138,7 @@
       el('button', { 'class': 'ac-tuile', type: 'button', onclick: function () { if (connecte) location.href = './'; else enseignant(false); } }, [el('div', { 'class': 'ac-icone', text: '🧑‍🏫' }), el('b', { text: 'Enseignant' }), el('span', { text: connecte ? 'Vous êtes connecté sur cet ordinateur : un clic ouvre l’espace enseignant.' : 'Créer et modifier les scénarios, Classe en direct, suivi des élèves. Mot de passe RÉCIT FP.' })])
     ]));
     if (connecte) contenu.appendChild(el('p', { 'class': 'ac-muet' }, ['🔓 Espace enseignant ouvert sur cet ordinateur' + (Number(lire(CLE)) > Date.now() ? ' jusqu’au ' + new Date(Number(lire(CLE))).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long' }) : '') + '. ',
-      el('button', { 'class': 'ac-lien', type: 'button', text: 'Se déconnecter', onclick: function () { ecrire(CLE, null); ecrire(CLE, null, true); location.href = './'; } })]));
+      el('button', { 'class': 'ac-lien', type: 'button', text: 'Se déconnecter', onclick: function () { ecrire(CLE, null); ecrire(CLE, null, true); oublierJeton(); location.href = './'; } })]));
   }
 
   function eleve() {
@@ -128,10 +186,10 @@
       err.textContent = ''; ok.disabled = verrou.disabled = true;
       return verifier(mdp.value).then(function (bon) { ok.disabled = verrou.disabled = false; if (!bon) { err.textContent = 'Mot de passe incorrect.'; mdp.select(); } return bon; });
     }
-    form.addEventListener('submit', function (e) { e.preventDefault(); controle().then(function (bon) { if (bon) entrer(retenir.checked); }); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); controle().then(function (bon) { if (bon) entrer(retenir.checked, mdp.value); }); });
     verrou.addEventListener('click', function () {
       if (!mdp.value) { err.textContent = 'Entrez le mot de passe pour verrouiller ce poste.'; mdp.focus(); return; }
-      controle().then(function (bon) { if (!bon) return; ecrire(CLE, null); ecrire(CLE, null, true); ecrire(POSTE, '1'); location.href = './'; });
+      controle().then(function (bon) { if (!bon) return; ecrire(CLE, null); ecrire(CLE, null, true); oublierJeton(); ecrire(POSTE, '1'); location.href = './'; });
     });
     contenu.appendChild(form);
     reglage.then(function (c) {
